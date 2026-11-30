@@ -178,7 +178,7 @@ repolens/
 │       ├── secrets.js       # Secret detection & sanitization
 │       ├── telemetry.js     # Opt-in error tracking + performance timers
 │       ├── errors.js        # Enhanced error messages with guidance
-│       ├── update-check.js  # Version update notifications
+│       ├── update-check.js  # Update notice only when the running version is older than the cached or fetched latest
 │       ├── doc-cache.js     # Hash cache for unchanged pages
 │       ├── safe-path.js     # Output path containment
 │       ├── project-name.js  # Project name from package.json, Gradle, the git remote, Maven, a .sln, or the real directory (never `.`)

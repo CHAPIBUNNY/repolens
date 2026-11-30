@@ -271,7 +271,7 @@ The migration tool:
 
 ### Automatic Notifications
 
-RepoLens checks for updates automatically:
+RepoLens checks for updates automatically. The notice is printed only when the version you are running is older than the latest version on npm:
 
 ```
 ┌────────────────────────────────────────────────────────────┐
@@ -286,6 +286,8 @@ RepoLens checks for updates automatically:
 │  • npx @chappibunny/repolens@latest <command>  (latest)  │
 └────────────────────────────────────────────────────────────┘
 ```
+
+The registry result is stored in `~/.repolens-update-check.json` and reused for 24 hours. That file is shared by every installed version. A stored `isOutdated` flag is not shown on its own: the running version is compared with `latestVersion` again. If you are already on that version, or on a newer one, RepoLens does not print "Update Available" and does not suggest installing `@latest`. A cached `1.17.5` does not tell `1.18.0` to downgrade. When the running version is older than the cached or freshly fetched latest, the notice still appears.
 
 ### Manual Version Check
 
@@ -381,8 +383,8 @@ The architecture comment (`repolens comment`, action `command: comment`) and cod
 
 ### Update notification not showing
 
-**Cause:** Checks are cached for 24 hours.  
-**Fix:** Run `npx @chappibunny/repolens doctor` to force a check.
+**Cause:** The last registry result is reused for 24 hours, or the version you are running is already the same as or newer than that latest version. A stale `isOutdated: true` left by an older install does not count once the running version has caught up.  
+**Fix:** Run `npx @chappibunny/repolens doctor` to check the registry now. A current or newer build stays quiet until npm's latest is actually newer.
 
 ### "Command not found: repolens"
 

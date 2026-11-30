@@ -6,6 +6,8 @@ All notable changes to RepoLens will be documented in this file.
 
 ### Fixes
 
+- The npm update check no longer tells you to install `@latest` when the version you are running is the same as or newer than the known latest. `~/.repolens-update-check.json` is shared by every install and is reused for 24 hours. It used to print `Update Available` from the stored `isOutdated` flag alone, so `1.18.0` could report `Latest: 1.17.5` and suggest a downgrade after an earlier version had cached that release. The running version is compared with the cached latest, and with the version npm returns when the cache is stale. The notice still appears when the running version is actually older.
+
 - The MCP registry workflow keeps both the `release: published` and "RepoLens Release" `workflow_run` triggers, and no longer fails when they both run for the same version. It first queries `https://registry.modelcontextprotocol.io/v0.1/servers/{name}/versions/{version}`. A matching published version is skipped with a success log. GitHub OIDC login and `mcp-publisher publish` run only when that version is missing, after waiting for the npm package to be visible. A real publish failure still fails the job.
 
 ## 1.18.0 (2026-11-30)
