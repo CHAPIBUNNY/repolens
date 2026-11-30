@@ -25,6 +25,8 @@ RepoLens includes **opt-in** error tracking and usage telemetry to help improve 
 - AI usage (enabled/disabled, provider)
 - Success/failure rates
 
+Commands that do run the update check print "Update Available" only when the running version is older than the latest version from npm or from `~/.repolens-update-check.json`. A cached `isOutdated` flag from an earlier install does not recommend `@latest` once the running version has caught up or moved ahead.
+
 **Aggregate statistics:**
 - Platform distribution (macOS, Linux, Windows)
 - Node.js version distribution

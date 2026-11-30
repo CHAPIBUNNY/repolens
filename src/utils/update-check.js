@@ -12,7 +12,8 @@ const __dirname = path.dirname(__filename);
 
 const CHECK_INTERVAL = 1000 * 60 * 60 * 24; // 24 hours
 
-function cacheFile() {
+function cacheFile(override) {
+  if (override) return override;
   try {
     const home = os.homedir();
     if (!home) return null;
@@ -32,9 +33,9 @@ async function getCurrentVersion() {
   }
 }
 
-async function getLatestVersion() {
+async function getLatestVersion(fetchImpl = fetch) {
   try {
-    const response = await fetch(LATEST_VERSION_URL, {
+    const response = await fetchImpl(LATEST_VERSION_URL, {
       signal: AbortSignal.timeout(3000),
       redirect: "error",
     });
@@ -42,25 +43,25 @@ async function getLatestVersion() {
     if (!response.ok) return null;
     
     const data = await response.json();
-    return data.version;
+    return typeof data?.version === "string" && data.version ? data.version : null;
   } catch {
     return null;
   }
 }
 
-async function readCache() {
-  const file = cacheFile();
+async function readCache(override) {
+  const file = cacheFile(override);
   if (!file) return null;
   try {
     const cache = JSON.parse(await fs.readFile(file, "utf8"));
-    return cache;
+    return cache && typeof cache === "object" ? cache : null;
   } catch {
     return null;
   }
 }
 
-async function writeCache(data) {
-  const file = cacheFile();
+async function writeCache(data, override) {
+  const file = cacheFile(override);
   if (!file) return;
   try {
     await fs.writeFile(file, JSON.stringify(data), "utf8");
@@ -70,6 +71,10 @@ async function writeCache(data) {
 }
 
 function compareVersions(current, latest) {
+  if (typeof current !== "string" || typeof latest !== "string" || !current || !latest) {
+    return "unknown";
+  }
+
   const currentParts = current.split(".").map(Number);
   const latestParts = latest.split(".").map(Number);
   
@@ -81,46 +86,11 @@ function compareVersions(current, latest) {
   return "current";
 }
 
-export async function checkForUpdates() {
-  // Skip in CI environments
-  if (process.env.CI || process.env.GITHUB_ACTIONS) {
-    return;
-  }
-
-  const currentVersion = await getCurrentVersion();
-  if (!currentVersion) return;
-
-  // Check cache to avoid frequent API calls
-  const cache = await readCache();
-  const now = Date.now();
-  
-  if (cache && (now - cache.lastCheck < CHECK_INTERVAL)) {
-    // Recently checked, show cached result if outdated
-    if (cache.isOutdated) {
-      showUpdateMessage(currentVersion, cache.latestVersion);
-    }
-    return;
-  }
-
-  // Perform check
-  const latestVersion = await getLatestVersion();
-  if (!latestVersion) {
-    // Failed to fetch, update cache timestamp only
-    await writeCache({ lastCheck: now, isOutdated: false, latestVersion: null });
-    return;
-  }
-
-  const comparison = compareVersions(currentVersion, latestVersion);
-  
-  if (comparison === "outdated") {
-    showUpdateMessage(currentVersion, latestVersion);
-    await writeCache({ lastCheck: now, isOutdated: true, latestVersion });
-  } else {
-    await writeCache({ lastCheck: now, isOutdated: false, latestVersion });
-  }
-}
-
 function showUpdateMessage(current, latest) {
+  // Never recommend @latest unless the running version is strictly older.
+  // A cached flag from a previous install is not evidence on its own.
+  if (compareVersions(current, latest) !== "outdated") return false;
+
   info("");
   warn("┌────────────────────────────────────────────────────────────┐");
   warn("│                   📦 Update Available                      │");
@@ -136,6 +106,49 @@ function showUpdateMessage(current, latest) {
   warn("│  Release notes: https://github.com/CHAPIBUNNY/repolens    │");
   warn("└────────────────────────────────────────────────────────────┘");
   info("");
+  return true;
+}
+
+export async function checkForUpdates(options = {}) {
+  // Skip in CI environments
+  if (!options.skipCiCheck && (process.env.CI || process.env.GITHUB_ACTIONS)) {
+    return { notified: false, reason: "ci" };
+  }
+
+  const currentVersion = options.currentVersion || await getCurrentVersion();
+  if (!currentVersion) return { notified: false, reason: "no-current" };
+
+  // Check cache to avoid frequent API calls.
+  // The file is shared by every version on the machine. `isOutdated` was
+  // decided for whichever version last called npm, so compare again.
+  const cache = await readCache(options.cachePath);
+  const now = options.now ?? Date.now();
+  
+  if (cache && Number.isFinite(cache.lastCheck) && (now - cache.lastCheck < CHECK_INTERVAL)) {
+    const notified = showUpdateMessage(currentVersion, cache.latestVersion);
+    return {
+      notified,
+      reason: "cache",
+      currentVersion,
+      latestVersion: typeof cache.latestVersion === "string" ? cache.latestVersion : null,
+    };
+  }
+
+  // Perform check
+  const latestVersion = await getLatestVersion(options.fetchImpl);
+  if (!latestVersion) {
+    // Failed to fetch, update cache timestamp only
+    await writeCache({ lastCheck: now, isOutdated: false, latestVersion: null }, options.cachePath);
+    return { notified: false, reason: "fetch-failed", currentVersion };
+  }
+
+  const notified = showUpdateMessage(currentVersion, latestVersion);
+  await writeCache({
+    lastCheck: now,
+    isOutdated: notified,
+    latestVersion,
+  }, options.cachePath);
+  return { notified, reason: "network", currentVersion, latestVersion };
 }
 
 export async function forceCheckForUpdates() {
@@ -161,7 +174,9 @@ export async function forceCheckForUpdates() {
     showUpdateMessage(currentVersion, latestVersion);
   } else if (comparison === "ahead") {
     info("You're running a pre-release or development version");
-  } else {
+  } else if (comparison === "current") {
     info("✓ You're running the latest version!");
+  } else {
+    warn("Could not compare the current version with the npm registry");
   }
 }
