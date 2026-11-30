@@ -3,7 +3,7 @@
 This document tracks known issues, limitations, and edge cases in RepoLens. We're committed to transparency about what works, what doesn't, and what we're working on.
 
 **Last Updated:** November 2026  
-**Version:** 1.18.0
+**Version:** 1.18.1
 
 ## Go doc comments read as `package main` (fixed in 1.18.0)
 

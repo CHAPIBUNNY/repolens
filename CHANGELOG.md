@@ -4,6 +4,10 @@ All notable changes to RepoLens will be documented in this file.
 
 ## Unreleased
 
+## 1.18.1 (2026-11-30)
+
+The update check no longer recommends installing an older release, and the MCP registry workflow skips a version that is already published.
+
 ### Fixes
 
 - The npm update check no longer tells you to install `@latest` when the version you are running is the same as or newer than the known latest. `~/.repolens-update-check.json` is shared by every install and is reused for 24 hours. It used to print `Update Available` from the stored `isOutdated` flag alone, so `1.18.0` could report `Latest: 1.17.5` and suggest a downgrade after an earlier version had cached that release. The running version is compared with the cached latest, and with the version npm returns when the cache is stale. The notice still appears when the running version is actually older.
