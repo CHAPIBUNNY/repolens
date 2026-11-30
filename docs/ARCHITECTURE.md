@@ -63,12 +63,14 @@ import { scanRepo } from "../core/scan.js";
 ```text
 bin/repolens.js
   └── src/cli.js
-        ├── src/core/            4 files (config, schema, diff, scan)
-        ├── src/analyzers/       18 files
+        ├── src/core/            9 files (config, schema, diff, scan, languages,
+        │                         go-modules, jvm-modules, scan-defaults, docs-site)
+        ├── src/analyzers/       20 files
         ├── src/renderers/       4 files
         ├── src/publishers/      7 files (notion, confluence, github-wiki,
         │                         markdown, obsidian, index, publish)
-        ├── src/utils/           21 files (includes route-params.js)
+        ├── src/ask/             facts, answer, run, comment-explain
+        ├── src/utils/           25 files (includes route-params.js)
         ├── src/mcp/             server.js, tools.js, workspace.js
         ├── src/delivery/        comment.js, architecture-comment.js, comment-constants.js
         ├── src/github-app/      manifest, signature, auth, checkout, handler, server, run
@@ -92,6 +94,7 @@ repolens/
 │   └── repolens-mcp.js      # stdio MCP alias
 ├── src/
 │   ├── cli.js               # Command orchestration + banner
+│   ├── ask/                 # Grounded Q&A (repolens ask, MCP ask, comment lines)
 │   ├── mcp/                 # MCP tools and stdio server
 │   │   ├── server.js
 │   │   ├── tools.js

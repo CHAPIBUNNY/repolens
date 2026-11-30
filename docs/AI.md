@@ -1,6 +1,6 @@
 # AI-Enhanced Documentation
 
-As of v0.4.0, RepoLens supports AI-powered documentation generation that creates clear, audience-specific documentation for both technical and non-technical readers. This feature is in the current version (v1.17.5). The MCP server stays on the deterministic path unless a tool call sets `deterministic: false`. `repolens badge`, `repolens comment`, and the GitHub Action `comment` and `badge` modes also stay deterministic: they do not call a model.
+As of v0.4.0, RepoLens supports AI-powered documentation generation that creates clear, audience-specific documentation for both technical and non-technical readers. This feature is in the current version (v1.18.0). The MCP server stays on the deterministic path unless a tool call sets `deterministic: false`. That switch applies to `generate_docs` and to `ask`. `repolens badge` and the GitHub Action `badge` mode never call a model. `repolens comment` and the GitHub Action `comment` mode stay deterministic unless AI is explicitly opted in (`repolens comment --ai`, or `REPOLENS_COMMENT_AI=true`, together with `REPOLENS_AI_ENABLED=true` and a provider key). `repolens ask` is deterministic unless `--ai` is passed under the same conditions. Details are in [ASK.md](ASK.md).
 
 ## Overview
 
@@ -294,6 +294,14 @@ Note: AI-enhanced documentation is disabled.
 ```
 
 The deterministic Executive Summary scores maturity from the release version, tag and commit history, tests, CI, docs, and dependency health, and shows it as `Production-grade (5/6 indicators)`. A signal that cannot be measured (commit age in a shallow clone) is left out of the total. Circular dependencies appear as a finding in the Architecture Overview, not as an architectural pattern.
+
+## Grounded Q&A and the architecture comment
+
+`repolens ask` and the MCP `ask` tool answer from the dependency graph. The default is deterministic: no model and no network. `--ai` (CLI) or `deterministic: false` (MCP) sends the question and graph facts only — modules, edges, cycles, hubs, orphans, and health rows. Source code is not sent. Citations that are not in the graph are dropped.
+
+`repolens comment` can add a "Why it matters" line and a suggested fix for a new cycle, a new hub, or a coupling change. That section is generated only when AI is explicitly enabled for the comment, and every line has to cite an edge from the diff. Without the opt-in, the comment is the same deterministic diff as before.
+
+`repolens badge` does not call a model.
 
 ## Troubleshooting
 

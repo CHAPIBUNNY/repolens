@@ -333,6 +333,28 @@ REPOLENS_AI_TIMEOUT_MS=120000  # 2 minutes
 
 ---
 
+## Ask
+
+### The answer says the question cannot be answered from the dependency graph
+
+**Cause:** Deterministic `repolens ask` only matches a fixed set of questions (what depends on X, what X imports, why X is a hub, cycles, riskiest modules, where a file is, orphans). Other wording is declined on purpose.
+
+**Fix:** Rephrase to one of those shapes, or read the module catalog and dependency graph, which still list the whole map. Do not expect `ask` to invent a fact that is not an edge, hub, cycle, orphan, or health score.
+
+### `--ai` did not call a model
+
+**Cause:** `--ai` still needs `REPOLENS_AI_ENABLED=true` and a provider key (`REPOLENS_AI_API_KEY`, or `GITHUB_TOKEN` for the `github` provider). Without both, ask stays on the graph and prints that on stderr.
+
+**Fix:** Set the env vars in [AI.md](AI.md), then run `repolens ask --ai "<question>"`. `mode` in `--json` is `ai` only when the model reply was kept. Sentences that do not cite a real file or edge are removed.
+
+### The pull request comment has no "Why it matters" section
+
+**Cause:** That section is off unless `repolens comment --ai` or `REPOLENS_COMMENT_AI=true` is set, with AI enabled and a key. The GitHub Action does not set that flag. Lines that cite an edge outside the diff are dropped, and if none remain the comment is the deterministic diff only.
+
+**Fix:** Opt in explicitly. `repolens badge` never calls a model. See [ASK.md](ASK.md).
+
+---
+
 ## Architecture comment and badge
 
 ### The pull request has no RepoLens comment
@@ -341,7 +363,7 @@ REPOLENS_AI_TIMEOUT_MS=120000  # 2 minutes
 
 **Fix:**
 
-- Use `CHAPIBUNNY/repolens@v1.17.5` (or a later tag) with `command: comment`. Tag `v1.15.1` does not contain that mode
+- Use `CHAPIBUNNY/repolens@v1.18.0` (or a later tag) with `command: comment`. Tag `v1.15.1` does not contain that mode
 - Set `fetch-depth: 0`
 - Set `permissions: contents: read` and `pull-requests: write`
 - For a fork, open the job summary. RepoLens writes the diff there and exits 0

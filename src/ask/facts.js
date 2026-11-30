@@ -1,0 +1,130 @@
+import { analyzeComplexity, computeCodeHealth } from "../analyzers/complexity-analyzer.js";
+import { analyzeDependencyGraph } from "../analyzers/dependency-graph.js";
+import { scanRepo } from "../core/scan.js";
+
+function moduleForFile(file, modules) {
+  const norm = String(file || "").replace(/\\/g, "/");
+  let best = "";
+  for (const mod of modules) {
+    const key = String(mod.key || "");
+    if (!key) continue;
+    if (norm === key || norm.startsWith(`${key}/`)) {
+      if (key.length > best.length) best = key;
+    }
+  }
+  if (best) return best;
+  if (!norm.includes("/")) {
+    const flat = modules.find((mod) => mod.flat);
+    if (flat?.key) return flat.key;
+  }
+  return undefined;
+}
+
+/**
+ * Graph facts for grounded answers. File contents are not included.
+ */
+export function buildAskFacts(scan, graph, health) {
+  const modules = (scan?.modules || []).map((mod) => ({
+    key: mod.key,
+    fileCount: mod.fileCount || 0,
+    flat: Boolean(mod.flat),
+    goPackage: Boolean(mod.goPackage),
+    goMain: Boolean(mod.goMain),
+  }));
+  const nodes = (graph?.nodes || []).map((node) => ({
+    key: node.key,
+    file: node.file || node.key,
+    goPackage: Boolean(node.goPackage),
+    goImportPath: node.goImportPath || null,
+    imports: [...(node.imports || [])],
+    importedBy: [...(node.importedBy || [])],
+    externalImports: [...(node.externalImports || [])],
+  }));
+  const byKey = new Map(nodes.map((node) => [node.key, node]));
+  const edges = (graph?.edges || []).map((edge) => ({
+    from: edge.from,
+    to: edge.to,
+    fromFile: byKey.get(edge.from)?.file || edge.from,
+    toFile: byKey.get(edge.to)?.file || edge.to,
+  }));
+  const cycles = (graph?.cycles || []).filter(Array.isArray).map((path) => ({
+    path,
+    edges: path.slice(0, -1).map((from, index) => `${from} -> ${path[index + 1]}`),
+  }));
+  const healthRows = (health?.modules || [])
+    .filter((row) => row && row.file)
+    .map((row) => ({
+      file: row.file,
+      score: row.score,
+      grade: row.grade,
+      module: moduleForFile(row.file, modules),
+    }))
+    .sort((a, b) => a.score - b.score || String(a.file).localeCompare(String(b.file)));
+
+  return {
+    modules,
+    nodes,
+    edges,
+    cycles,
+    hubs: (graph?.stats?.hubs || []).map((hub) => ({
+      key: hub.key,
+      importedBy: hub.importedBy,
+    })),
+    orphans: (graph?.orphanFiles || []).map((node) => ({
+      key: node.key,
+      file: node.file || node.key,
+      module: moduleForFile(node.file || node.key, modules),
+    })),
+    health: healthRows,
+    externalDeps: [...(graph?.externalDeps || [])],
+    moduleForFile: (file) => moduleForFile(file, modules),
+  };
+}
+
+export async function loadRepositoryFacts(root, cfg) {
+  const scan = await scanRepo(cfg);
+  const files = scan._files || [];
+  const graph = await analyzeDependencyGraph(files, root);
+  let health = null;
+  try {
+    const complexity = await analyzeComplexity(files, root);
+    health = computeCodeHealth(complexity, graph, null, null);
+  } catch {
+    health = null;
+  }
+  return { scan, graph, facts: buildAskFacts(scan, graph, health) };
+}
+
+/** Facts sent to a model. Counts are capped. Source text is not present. */
+export function factsForModel(facts) {
+  return {
+    modules: (facts.modules || []).slice(0, 40).map((mod) => ({
+      key: mod.key,
+      fileCount: mod.fileCount,
+      goPackage: mod.goPackage,
+      goMain: mod.goMain,
+    })),
+    edges: (facts.edges || []).slice(0, 250).map((edge) => ({
+      from: edge.from,
+      to: edge.to,
+      fromFile: edge.fromFile,
+      toFile: edge.toFile,
+    })),
+    cycles: (facts.cycles || []).slice(0, 15).map((cycle) => ({
+      path: cycle.path,
+      edges: cycle.edges,
+    })),
+    hubs: (facts.hubs || []).slice(0, 10),
+    orphans: (facts.orphans || []).slice(0, 30).map((node) => ({
+      file: node.file,
+      module: node.module,
+    })),
+    health: (facts.health || []).slice(0, 15).map((row) => ({
+      file: row.file,
+      score: row.score,
+      grade: row.grade,
+      module: row.module,
+    })),
+    externalDeps: (facts.externalDeps || []).slice(0, 40),
+  };
+}

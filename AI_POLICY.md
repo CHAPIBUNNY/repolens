@@ -14,3 +14,7 @@ RepoLens welcomes AI-assisted contributions. Tools like Copilot, Claude, ChatGPT
 Maintainers may close pull requests that ignore this policy without a detailed review.
 
 Questions? Open an issue. See [CONTRIBUTING.md](CONTRIBUTING.md) for the rest of the contribution guide.
+
+## What RepoLens sends to a model
+
+Documentation generation, `repolens ask --ai`, and an opted-in architecture comment send structured facts, not source files. `ask` sends the question text plus modules, edges, cycles, hubs, orphans, and health scores. The comment sends diff edges only, and only when `--ai` or `REPOLENS_COMMENT_AI=true` is set with AI enabled. The default for `ask`, `comment`, `badge`, and the MCP server is no model call. Telemetry, when opted in, does not include the question or the answer. See [docs/ASK.md](docs/ASK.md), [docs/AI.md](docs/AI.md), and [SECURITY.md](SECURITY.md).

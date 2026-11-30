@@ -2,13 +2,13 @@
 
 This document outlines the development path for RepoLens — what's shipped, what's next, and where we're headed.
 
-**Current Version:** 1.17.5  
+**Current Version:** 1.18.0  
 **npm Package:** `@chappibunny/repolens`  
 **Last Updated:** November 2026
 
 ---
 
-## What's Shipped (v0.1.0 → v1.17.5)
+## What's Shipped (v0.1.0 → v1.18.0)
 
 Everything below is live, tested, and available on npm.
 
@@ -165,6 +165,14 @@ Everything below is live, tested, and available on npm.
 - ✅ Composite GitHub Action **RepoLens Architecture Docs** (`action.yml`). Marketplace listing is a release checkbox
 - ✅ Docs by RepoLens badge on generated Markdown, on by default, `branding: false` to disable
 
+## v1.18.0 — Grounded Q&A
+
+- ✅ `repolens ask "<question>"` answers from modules, import edges, cycles, hubs, orphans, and health scores, with file and edge citations. Deterministic and offline by default. `--ai` uses the existing provider only when AI is enabled and a key is set. The model receives graph facts, never source code. Unverifiable citations and uncited sentences are dropped
+- ✅ `--json` prints `{question, answer, citations, mode}` for editors. VS Code hover explanations ship in the extension repo (CHAPIBUNNY/repolens-vscode) as a follow-up using `repolens ask --json`. The hover UI is not in this package
+- ✅ MCP tool `ask`, same engine. Deterministic unless the call sets `deterministic: false`
+- ✅ `repolens comment` can add "why it matters" and a suggested fix for a new cycle, a new hub, or a coupling change, only when `--ai` or `REPOLENS_COMMENT_AI=true` is set with AI enabled. Each line cites an edge in the diff. The default comment does not call a model. `repolens badge` never does
+- ✅ Question text is not sent in telemetry
+
 ## v1.17.5 — Gap-test accuracy (zod, FastAPI template, retrofit, sinatra)
 
 - ✅ Workspace paths without a glob are packages; frameworks, test runners, and build tools come from workspace manifests; `packageManager` chooses the install command
@@ -307,7 +315,7 @@ The [gallery](https://chapibunny.github.io/repolens/) is a static flat Material 
 Planned in this order:
 
 1. [x] Java and C# language support — analyzers for Java (Maven/Gradle modules, package/import graph, Spring conventions) and C# (`.sln`/`.csproj` projects, namespace/`using` graph), giving the same module map, dependency graph, cycles, hubs, patterns, and PR comment as JS/TS/Python/Go. Shipped in 1.17.0: dependency graph, package / namespace cycles, hubs, orphans, code health, badge, and PR comment. 1.17.1 splits Java modules by package and groups package cycles. Not done: Spring and ASP.NET framework and pattern detection, and a C# module map split by `.csproj` (C# modules still follow folders); see [KNOWN_ISSUES.md](KNOWN_ISSUES.md)
-2. [ ] Grounded AI explanations and Q&A — builds on the existing optional AI layer (`REPOLENS_AI_ENABLED`): plain-English "why it matters + suggested fix" under the PR architecture-diff comment, `repolens ask "<question>"` CLI and an MCP `ask` tool answering from RepoLens's own graph with file citations, and VS Code hover explanations per module. Off by default, bring-your-own key, every claim backed by a real graph edge. This sits on top of the map RepoLens already pushes out unasked (every module, cycle and hub, regenerated on each PR), because a chat answer only covers what someone thought to ask. A new contributor does not know what to ask, so the full map is the baseline and Q&A is for follow-up
+2. [x] Grounded AI explanations and Q&A — builds on the existing optional AI layer (`REPOLENS_AI_ENABLED`): plain-English "why it matters + suggested fix" under the PR architecture-diff comment, `repolens ask "<question>"` CLI and an MCP `ask` tool answering from RepoLens's own graph with file citations, and VS Code hover explanations per module. Off by default, bring-your-own key, every claim backed by a real graph edge. This sits on top of the map RepoLens already pushes out unasked (every module, cycle and hub, regenerated on each PR), because a chat answer only covers what someone thought to ask. A new contributor does not know what to ask, so the full map is the baseline and Q&A is for follow-up. Shipped in 1.18.0: `repolens ask` (deterministic by default, `--json` contract, `--ai` opt-in), an MCP `ask` tool (deterministic unless `deterministic: false`), and opt-in "why it matters + suggested fix" lines on the PR architecture comment. Every cited file or edge is checked against the graph. VS Code hover explanations ship in the extension repo (CHAPIBUNNY/repolens-vscode) as a follow-up using `repolens ask --json`. The hover UI is not in this release
 3. [ ] Slack notifications
 4. [ ] Custom webhook support
 5. [ ] Cross-repository architecture analysis

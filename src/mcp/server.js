@@ -36,6 +36,7 @@ export function createMcpServer() {
         "Every path stays inside the workspace root.",
         "Tools are read-only except generate_docs, which writes Markdown inside that root.",
         "Deterministic mode (the default) does not make network calls.",
+        "ask answers from the dependency graph and stays deterministic unless deterministic is false.",
       ].join(" "),
     }
   );
@@ -97,6 +98,21 @@ export function createMcpServer() {
       annotations: readOnly,
     },
     async (args) => callTool("get_architecture_diff", args)
+  );
+
+  server.registerTool(
+    "ask",
+    {
+      title: "Ask the dependency graph",
+      description: "Answer a question from the repository dependency graph with file and edge citations. Read-only. Deterministic by default, which does not call a model or the network. Set deterministic to false only when AI is enabled; the model receives graph facts, never source code, and claims that are not in the graph are dropped.",
+      inputSchema: {
+        question: z.string().describe("Question about modules, imports, cycles, hubs, orphans, or health."),
+        root: rootField,
+        deterministic: z.boolean().optional().describe("Defaults to true. When true, no model and no network. Set false only when REPOLENS_AI_ENABLED is on and a provider key is configured."),
+      },
+      annotations: readOnly,
+    },
+    async (args) => callTool("ask", args)
   );
 
   server.registerTool(

@@ -127,7 +127,7 @@ Here are real examples of what we track (sanitized):
 {
   "error": "ENOENT: no such file or directory",
   "command": "publish",
-  "version": "1.17.5",
+  "version": "1.18.0",
   "platform": "darwin",
   "nodeVersion": "v20.11.0"
 }
@@ -158,7 +158,7 @@ Here are real examples of what we track (sanitized):
 }
 ```
 
-**Note:** All events are anonymous. No repository names, file paths, or user identities are included.
+**Note:** All events are anonymous. No repository names, file paths, or user identities are included. `repolens ask` records the command, status, mode, and citation count. It does not send the question text or the answer.
 
 ## Questions?
 

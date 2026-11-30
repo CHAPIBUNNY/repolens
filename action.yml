@@ -45,7 +45,7 @@ inputs:
   version:
     description: Published @chappibunny/repolens version to run with npx.
     required: false
-    default: "1.17.5"
+    default: "1.18.0"
 runs:
   using: composite
   steps:

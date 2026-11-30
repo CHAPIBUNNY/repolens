@@ -16,10 +16,95 @@ export function goModuleDir(file) {
   return dir === "." ? "" : dir;
 }
 
-/** `package` clause, ignoring a leading comment line. `""` when there is none. */
+function isIdentStart(ch) {
+  return ch === "_" || (ch >= "A" && ch <= "Z") || (ch >= "a" && ch <= "z");
+}
+
+function isIdentPart(ch) {
+  return isIdentStart(ch) || (ch >= "0" && ch <= "9");
+}
+
+function isSpace(ch) {
+  return ch === " " || ch === "\t" || ch === "\n" || ch === "\r" || ch === "\f" || ch === "\v";
+}
+
+/**
+ * First `package` clause. Line comments, block comments, and string or raw-string
+ * literals are skipped, so an indented `package main` example inside a doc comment
+ * (gin's doc.go) is not the clause. `""` when the file has none.
+ * Both scan call sites (`scan.js`) pass the whole file; this is the only reader.
+ */
 export function goPackageName(source) {
-  const match = String(source || "").match(/(?:^|\n)[ \t]*package[ \t]+([A-Za-z_]\w*)/);
-  return match ? match[1] : "";
+  const text = String(source || "").replace(/^\uFEFF/, "");
+  const n = text.length;
+  let i = 0;
+
+  function skipSpaceAndComments(from) {
+    let k = from;
+    while (k < n) {
+      const ch = text[k];
+      if (isSpace(ch)) {
+        k += 1;
+        continue;
+      }
+      if (ch === "/" && text[k + 1] === "/") {
+        k += 2;
+        while (k < n && text[k] !== "\n") k += 1;
+        continue;
+      }
+      if (ch === "/" && text[k + 1] === "*") {
+        const end = text.indexOf("*/", k + 2);
+        if (end === -1) return -1;
+        k = end + 2;
+        continue;
+      }
+      break;
+    }
+    return k;
+  }
+
+  function skipString(from) {
+    const quote = text[from];
+    if (quote === "`") {
+      const end = text.indexOf("`", from + 1);
+      if (end === -1) return -1;
+      return end + 1;
+    }
+    if (quote !== '"' && quote !== "'") return from;
+    let k = from + 1;
+    while (k < n) {
+      if (text[k] === "\\") {
+        k += 2;
+        continue;
+      }
+      if (text[k] === "\n") return k;
+      if (text[k] === quote) return k + 1;
+      k += 1;
+    }
+    return -1;
+  }
+
+  while (i < n) {
+    i = skipSpaceAndComments(i);
+    if (i < 0 || i >= n) return "";
+    const ch = text[i];
+    if (ch === "`" || ch === '"' || ch === "'") {
+      const next = skipString(i);
+      if (next < 0 || next === i) return "";
+      i = next;
+      continue;
+    }
+    if (!isIdentStart(ch)) return "";
+    let j = i + 1;
+    while (j < n && isIdentPart(text[j])) j += 1;
+    if (text.slice(i, j) !== "package") return "";
+    const nameAt = skipSpaceAndComments(j);
+    if (nameAt < 0 || nameAt >= n || !isIdentStart(text[nameAt])) return "";
+    let end = nameAt + 1;
+    while (end < n && isIdentPart(text[end])) end += 1;
+    return text.slice(nameAt, end);
+  }
+  return "";
 }
 
 /**

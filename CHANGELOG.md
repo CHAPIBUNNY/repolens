@@ -2,6 +2,36 @@
 
 All notable changes to RepoLens will be documented in this file.
 
+## 1.18.0 (2026-11-30)
+
+Grounded questions against the dependency graph, a fix for Go doc comments that look like `package main`, and dependency updates.
+
+### Grounded Q&A
+
+- `repolens ask "<question>"` answers from modules, import edges, cycles, hubs, orphans, and health scores, and cites the file and edge. Deterministic by default, including when `REPOLENS_AI_ENABLED` is already set. `--ai` uses the existing provider only when AI is enabled and a key is configured. The model receives graph facts, never source code. Citations that are not in the graph are dropped, and sentences that cite nothing kept are removed. A question the graph cannot answer is declined.
+- `repolens ask --json` prints `{question, answer, citations, mode}`. That is the contract for editor hover text. VS Code hover explanations ship in CHAPIBUNNY/repolens-vscode as a follow-up. The hover UI is not in this package. See [docs/ASK.md](docs/ASK.md).
+- MCP tool `ask` uses the same engine. It stays deterministic unless the call sets `deterministic: false`.
+- `repolens comment` can add "why it matters" and a suggested fix for a new cycle, a new hub, or a coupling change. Those lines are generated only with `--ai` or `REPOLENS_COMMENT_AI=true`, plus `REPOLENS_AI_ENABLED=true` and a provider key, and each one cites an edge from the diff. Without that opt-in the comment is unchanged and does not call a model. `repolens badge` still never calls a model.
+- Telemetry for `ask` records the command, mode, and citation count. It does not send the question or the answer.
+
+### Fixes
+
+- Go `package` clauses inside comments and strings are ignored. gin's `doc.go` has an indented `package main` example in a block comment before `package gin`, and the root module was labeled "Go command (package main)". A real `package main` program and a leading license block comment still resolve to the real clause.
+
+### Dependencies
+
+- `@sentry/node` 11.20.0 (Dependabot #70 proposed 11.17.0; 11.20.0 is the current release)
+- `tinyexec` 1.4.0 (Dependabot #69)
+- `vitest` 5.1.2
+
+### Docs
+
+- Badge help listed JavaScript, TypeScript, Python, and Go as the scored languages. The scorer also includes Java and C#.
+- [MIGRATION.md](docs/MIGRATION.md) called the architecture comment and badge unreleased (they shipped in 1.15.2) and described the 1.17.4 Go package work as 1.17.5.
+- The README said Go package directories were still unreleased on 1.17.5.
+- [ARCHITECTURE.md](docs/ARCHITECTURE.md) file counts for `src/core` (9), `src/analyzers` (20), and `src/utils` (25) matched the tree, and `src/ask/` is listed. [STABILITY.md](docs/STABILITY.md) listed `--target` for init, doctor, and migrate only; demo, uninstall, badge, comment, and ask use it too.
+- Two `Unreleased` blocks left between 1.15.0 and 1.14.3 in this file were filed under 1.14.1 (release publish skip) and 1.14.2 (VS Code badge and social preview).
+
 ## 1.17.5 (2026-11-25)
 
 Accuracy fixes from the 25 Nov 2026 gap test. Confirmed on published 1.17.4 against colinhacks/zod `d40c329`, fastapi/full-stack-fastapi-template `77e550a`, square/retrofit `6b82cb5`, and sinatra/sinatra `2e3f791`. spf13/cobra `adbc881` was re-checked and left unchanged.
@@ -451,21 +481,6 @@ Exit codes stay 0 success, 1 runtime error or unknown command, and 2 validation 
 
 Exit codes stay 0 success, 1 runtime error or unknown command, and 2 validation failure (bad flags, missing config, missing target, doctor failure, 0 files scanned, nothing to watch, `--strict` credentials, feedback without a terminal).
 
-## Unreleased
-
-### Release workflow
-
-- Before publishing, the release workflow queries `npm view <pkg>@<ver> version --prefer-online` up to three times, waiting 10 seconds between tries, and skips `npm publish` when that version is already on npm
-- If `npm publish` fails, the same check runs again. The step passes when the version is live
-- The GitHub Release uploads `chappibunny-repolens-*.tgz`, which is the tarball name `npm pack` writes for `@chappibunny/repolens`
-
-## Unreleased
-
-### Docs
-
-- README VS Code badge switched to a static shields.io badge (the visual-studio-marketplace badges were retired)
-- New `assets/social-preview.png` (1280x640, rendered from HTML with headless Chrome)
-
 ## 1.14.3
 
 ### Docs
@@ -482,6 +497,8 @@ Exit codes stay 0 success, 1 runtime error or unknown command, and 2 validation 
 - Added `glama.json` (Glama MCP directory ownership) and `CITATION.cff`
 - More npm keywords; npm `homepage` points at the gallery
 - README: MCP Registry and Gallery badges and a links row
+- README VS Code badge switched to a static shields.io badge (the visual-studio-marketplace badges were retired)
+- `assets/social-preview.png` (1280x640)
 
 
 ### Gallery
@@ -500,7 +517,8 @@ Static showcase of deterministic RepoLens output for public repositories. The pa
 
 - MCP Registry server name is `io.github.CHAPIBUNNY/repolens`. `package.json` `mcpName` and `server.json` `name` use that spelling. The registry matches the GitHub username case
 - `server.json` `description` is 100 characters or fewer
-- The release workflow skips `npm publish` when that exact version is already on the registry
+- The release workflow skips `npm publish` when that exact version is already on the registry. It queries `npm view <pkg>@<ver> version --prefer-online` up to three times, waiting 10 seconds between tries. If `npm publish` fails, the same check runs again and the step passes when the version is live
+- The GitHub Release uploads `chappibunny-repolens-*.tgz`, which is the tarball name `npm pack` writes for `@chappibunny/repolens`
 
 ## 1.14.0
 

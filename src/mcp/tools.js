@@ -16,6 +16,9 @@ import { renderArchitectureDiff } from "../renderers/renderDiff.js";
 import { generateDocumentSet } from "../docs/generate-doc-set.js";
 import { writeDocumentSet } from "../docs/write-doc-set.js";
 import { resolveDocsOutputDir, resolveInsideWorkspace, resolveWorkspaceRoot } from "./workspace.js";
+import { loadRepositoryFacts } from "../ask/facts.js";
+import { answerQuestion, toAskContract } from "../ask/answer.js";
+import { askMode } from "../ask/run.js";
 
 const MAX_TEXT = 80_000;
 
@@ -157,6 +160,29 @@ export async function getArchitectureDiff(args = {}) {
   return renderArchitectureDiff(raw);
 }
 
+export async function askAboutGraph(args = {}) {
+  const question = String(args?.question || "").trim();
+  if (!question) throw new Error("question is required");
+  const deterministic = args.deterministic !== false;
+  const root = projectRootFromArgs(args);
+
+  const run = async () => {
+    const cfg = await prepareConfig(root, { deterministic });
+    const { scan, facts } = await loadRepositoryFacts(root, cfg);
+    if ((scan?.filesCount || 0) === 0) {
+      throw new Error("0 files scanned. ask cannot answer from an empty graph.");
+    }
+    const mode = deterministic
+      ? "deterministic"
+      : askMode({ ai: true, config: cfg, env: process.env });
+    const result = await answerQuestion(question, facts, { mode, config: cfg });
+    return JSON.stringify(toAskContract(result));
+  };
+
+  if (deterministic) return runDeterministic(run);
+  return run();
+}
+
 export async function generateDocs(args = {}) {
   const root = projectRootFromArgs(args);
   const deterministic = args.deterministic !== false;
@@ -186,6 +212,7 @@ const HANDLERS = {
   get_api_surface: getApiSurface,
   get_dependency_graph: getDependencyGraph,
   get_architecture_diff: getArchitectureDiff,
+  ask: askAboutGraph,
   generate_docs: generateDocs,
 };
 

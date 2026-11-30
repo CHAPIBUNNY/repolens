@@ -13,6 +13,7 @@ import {
   COMMENT_FOOTER,
   isArchitectureComment,
 } from "./comment-constants.js";
+import { maybeAppendWhyItMatters } from "../ask/comment-explain.js";
 
 const SHA = /^[0-9a-f]{40}$/i;
 
@@ -396,6 +397,9 @@ export async function runPullRequestComment({
   request,
   summaryFile,
   stdout = console.log,
+  ai = false,
+  deterministic = false,
+  generateText,
 } = {}) {
   process.env.REPOLENS_LOG_STDERR = "1";
   let payload;
@@ -430,7 +434,8 @@ export async function runPullRequestComment({
     console.error(error.message || String(error));
     return 1;
   }
-  const body = renderArchitectureComment(report);
+  const plain = renderArchitectureComment(report);
+  const body = await maybeAppendWhyItMatters(plain, report, { env, ai, deterministic, generateText });
   const fork = isForkPullRequest(payload);
 
   if (fork) {
