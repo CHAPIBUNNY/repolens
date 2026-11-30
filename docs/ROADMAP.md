@@ -2,13 +2,13 @@
 
 This document outlines the development path for RepoLens — what's shipped, what's next, and where we're headed.
 
-**Current Version:** 1.18.0  
+**Current Version:** 1.18.1  
 **npm Package:** `@chappibunny/repolens`  
 **Last Updated:** November 2026
 
 ---
 
-## What's Shipped (v0.1.0 → v1.18.0)
+## What's Shipped (v0.1.0 → v1.18.1)
 
 Everything below is live, tested, and available on npm.
 
@@ -164,6 +164,11 @@ Everything below is live, tested, and available on npm.
 - ✅ `server.json` for the MCP Registry (`io.github.CHAPIBUNNY/repolens`) and `smithery.yaml`
 - ✅ Composite GitHub Action **RepoLens Architecture Docs** (`action.yml`). Marketplace listing is a release checkbox
 - ✅ Docs by RepoLens badge on generated Markdown, on by default, `branding: false` to disable
+
+## v1.18.1 — Update check and MCP registry
+
+- ✅ The npm update check compares the running version with the cached or fetched latest. A shared `~/.repolens-update-check.json` from an older install does not recommend `@latest` when the running version is current or newer
+- ✅ The MCP registry workflow skips a version that is already published and still fails on a real publish error
 
 ## v1.18.0 — Grounded Q&A
 
