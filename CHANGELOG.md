@@ -2,6 +2,12 @@
 
 All notable changes to RepoLens will be documented in this file.
 
+## Unreleased
+
+### Fixes
+
+- The MCP registry workflow keeps both the `release: published` and "RepoLens Release" `workflow_run` triggers, and no longer fails when they both run for the same version. It first queries `https://registry.modelcontextprotocol.io/v0.1/servers/{name}/versions/{version}`. A matching published version is skipped with a success log. GitHub OIDC login and `mcp-publisher publish` run only when that version is missing, after waiting for the npm package to be visible. A real publish failure still fails the job.
+
 ## 1.18.0 (2026-11-30)
 
 Grounded questions against the dependency graph, a fix for Go doc comments that look like `package main`, and dependency updates.

@@ -9,9 +9,13 @@ on:
   workflow_dispatch:
 
 # GITHUB_TOKEN-created GitHub Releases do not fire `on: release`.
-# `workflow_run` covers tag publishes from release.yml. A new npm
-# version can take a couple of minutes to become queryable, so the
-# publish step waits for that version before calling mcp-publisher.
+# `workflow_run` covers tag publishes from release.yml. Both triggers
+# are kept because either one can be the run that actually publishes.
+# A new npm version can take a couple of minutes to become queryable,
+# so the job waits for that version before calling mcp-publisher.
+# If server.json name+version is already on the official MCP registry,
+# the job succeeds without logging in or publishing again. That stops
+# the second trigger from failing with HTTP 400 "duplicate version".
 concurrency:
   group: mcp-registry-publish
   cancel-in-progress: false
@@ -27,18 +31,69 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
-      - name: Install mcp-publisher
-        run: |
-          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/download/v1.8.16/mcp-publisher_linux_amd64.tar.gz" -o /tmp/mcp-publisher.tar.gz
-          tar -xzf /tmp/mcp-publisher.tar.gz -C /tmp mcp-publisher
-          chmod +x /tmp/mcp-publisher
-
-      - name: Login via GitHub OIDC and publish
+      - name: Skip if already on the MCP registry; otherwise wait for npm
+        id: plan
         run: |
           ver=$(python3 -c 'import json; print(json.load(open("server.json"))["version"])')
+          name=$(python3 -c 'import json; print(json.load(open("server.json"))["name"])')
           enc_pkg=$(python3 -c 'import json, urllib.parse; print(urllib.parse.quote(json.load(open("server.json"))["packages"][0]["identifier"]))')
+          enc_name=$(python3 -c 'import json, urllib.parse; print(urllib.parse.quote(json.load(open("server.json"))["name"], safe=""))')
+          enc_ver=$(python3 -c 'import json, urllib.parse; print(urllib.parse.quote(json.load(open("server.json"))["version"], safe=""))')
+          registry_url="https://registry.modelcontextprotocol.io/v0.1/servers/${enc_name}/versions/${enc_ver}"
+
+          already=unknown
+          for i in $(seq 1 5); do
+            tmp=$(mktemp)
+            set +e
+            code=$(curl -sS -o "$tmp" -w '%{http_code}' "$registry_url")
+            curl_ec=$?
+            set -e
+            if [ "$curl_ec" -ne 0 ]; then
+              echo "MCP registry lookup failed (curl exit ${curl_ec}, attempt ${i}); retrying"
+              rm -f "$tmp"
+              sleep 5
+              continue
+            fi
+            if [ "$code" = "200" ]; then
+              match=$(python3 -c 'import json,sys; data=json.load(open(sys.argv[1])); server=data.get("server", data); print("yes" if server.get("name")==sys.argv[2] and server.get("version")==sys.argv[3] else "no")' "$tmp" "$name" "$ver")
+              rm -f "$tmp"
+              if [ "$match" = "yes" ]; then
+                already=yes
+                break
+              fi
+              echo "MCP registry HTTP 200 but name or version did not match server.json (attempt ${i})"
+              sleep 5
+            elif [ "$code" = "404" ]; then
+              rm -f "$tmp"
+              already=no
+              break
+            else
+              echo "MCP registry lookup HTTP ${code} (attempt ${i}); retrying"
+              rm -f "$tmp"
+              sleep 5
+            fi
+          done
+
+          if [ "$already" = "yes" ]; then
+            echo "MCP registry already has ${name}@${ver}; skipping publish"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ "$already" = "unknown" ]; then
+            echo "MCP registry lookup was inconclusive; will publish if npm is visible"
+          else
+            echo "MCP registry does not list ${name}@${ver} yet"
+          fi
+
           for i in $(seq 1 12); do
+            set +e
             code=$(curl -sS -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/${enc_pkg}/${ver}")
+            curl_ec=$?
+            set -e
+            if [ "$curl_ec" -ne 0 ]; then
+              code="curl-failed-${curl_ec}"
+            fi
             if [ "$code" = "200" ]; then
               echo "npm ${ver} is visible"
               break
@@ -50,5 +105,19 @@ jobs:
               sleep 20
             fi
           done
+
+          echo "Will publish ${name}@${ver} to the MCP registry"
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+
+      - name: Install mcp-publisher
+        if: steps.plan.outputs.publish == 'true'
+        run: |
+          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/download/v1.8.16/mcp-publisher_linux_amd64.tar.gz" -o /tmp/mcp-publisher.tar.gz
+          tar -xzf /tmp/mcp-publisher.tar.gz -C /tmp mcp-publisher
+          chmod +x /tmp/mcp-publisher
+
+      - name: Login via GitHub OIDC and publish
+        if: steps.plan.outputs.publish == 'true'
+        run: |
           /tmp/mcp-publisher login github-oidc
           /tmp/mcp-publisher publish

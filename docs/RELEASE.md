@@ -26,6 +26,7 @@ RepoLens uses semantic versioning:
    - Create GitHub Release with tarball
    - Publish to npm (`npm publish --provenance --access public`)
 10. Verify on npm: `npm view @chappibunny/repolens version`
+11. GitHub Actions `mcp-registry.yml` publishes the listing to the official MCP registry. If that `server.json` version is already listed, the job succeeds without publishing again.
 
 ## GitHub Marketplace
 
@@ -44,7 +45,22 @@ The action is usable from `uses: CHAPIBUNNY/repolens@v1.18.0` as soon as the tag
 
 ## MCP Registry
 
-The registry stores metadata. The npm package has to exist first, and its `mcpName` must equal `server.json` `name` (`io.github.CHAPIBUNNY/repolens`).
+The official registry listing is published by `.github/workflows/mcp-registry.yml` after the npm package exists. The server name is `io.github.CHAPIBUNNY/repolens` (`package.json` `mcpName` and `server.json` `name`).
+
+The workflow runs on `release: published`, on successful completion of **RepoLens Release** (`workflow_run`), and on `workflow_dispatch`. Both the release and `workflow_run` triggers are kept because a GitHub Release created with `GITHUB_TOKEN` does not always fire `release: published` for other workflows. `workflow_run` covers tag publishes from `release.yml`. The two can both run for the same version. Concurrency group `mcp-registry-publish` (`cancel-in-progress: false`) lets the second wait for the first instead of cancelling it.
+
+The job first checks whether that `server.json` name and version are already on the official registry:
+
+```bash
+curl -sS -o /tmp/mcp-server.json -w '%{http_code}' \
+  "https://registry.modelcontextprotocol.io/v0.1/servers/io.github.CHAPIBUNNY%2Frepolens/versions/1.18.0"
+```
+
+HTTP 200 with a matching `server.name` and `server.version` means the version is already published. The job logs that it was skipped as already published and succeeds without installing `mcp-publisher`, without GitHub OIDC login, and without calling `mcp-publisher publish`. The skip is that positive lookup, not a catch-all for HTTP 400. If the version is missing (HTTP 404), the job waits until the npm package is visible, then logs in with `mcp-publisher login github-oidc` and publishes. A real publish failure still fails the job.
+
+### Manual fallback
+
+Use this only if the workflow cannot run. The npm package has to exist first, and its `mcpName` must equal `server.json` `name`.
 
 1. Publish `@chappibunny/repolens@1.18.0` to npm (`npm publish --access public`). Confirm https://www.npmjs.com/package/@chappibunny/repolens shows `1.18.0` and that the published `package.json` contains `"mcpName": "io.github.CHAPIBUNNY/repolens"`.
 2. Install the publisher CLI:
@@ -71,10 +87,10 @@ mcp-publisher publish
 6. Confirm the listing:
 
 ```bash
-curl "https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.CHAPIBUNNY/repolens"
+curl "https://registry.modelcontextprotocol.io/v0.1/servers/io.github.CHAPIBUNNY%2Frepolens/versions/latest"
 ```
 
-The response should include `"name":"io.github.CHAPIBUNNY/repolens"`. Smithery reads `smithery.yaml` from the default branch after it is pushed. It does not use `mcp-publisher`.
+The response should include `"name":"io.github.CHAPIBUNNY/repolens"` and `"isLatest":true` for the version you published. Smithery reads `smithery.yaml` from the default branch after it is pushed. It does not use `mcp-publisher`.
 
 ## Example Patch Release
 
