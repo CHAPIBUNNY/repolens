@@ -7,6 +7,7 @@ const EXIT_CODES = `Exit codes:
      (missing module_roots, or scan.include matches no files),
      badge scored 0 source files,
      comment is missing a base or head ref,
+     ask is missing a question, or ask scanned 0 files,
      publish --strict is missing publisher credentials,
      app is missing its id, webhook secret, or private key,
      or feedback has no terminal`;
@@ -254,8 +255,8 @@ Prints a shields.io endpoint JSON document for the code-health score.
 \`--format svg\` prints a square SVG (no rounded corners). \`--format all\`
 writes JSON and SVG and prints a markdown snippet. shields.io fetches the
 JSON URL, so host the file on GitHub Pages or another public HTTPS URL.
-Exit 2 when no JavaScript, TypeScript, Python, or Go source files are scored.
-This command does not publish to npm and does not call an AI provider.
+Exit 2 when no JavaScript, TypeScript, Python, Go, Java, or C# source files
+are scored. This command does not publish to npm and does not call an AI provider.
 
 ${EXIT_CODES}
 
@@ -270,11 +271,16 @@ RepoLens comment — architecture diff for a pull request
 
 Usage:
   repolens comment [--target <path>] [--base <ref>] [--head <ref>]
+                   [--ai] [--deterministic]
 
 Options:
   --target <path>       Repository to compare (default: current directory)
   --base <ref>          Base commit or ref
   --head <ref>          Head commit or ref
+  --ai                  Add "why it matters" lines when AI is enabled
+                        and a provider key is set. Off unless this flag
+                        or REPOLENS_COMMENT_AI=true is set.
+  --deterministic       Do not call a model, even when --ai is set
   --help, -h            Show this help
 
 Compares base and head: files, modules, dependencies, the code-health
@@ -284,11 +290,53 @@ comment (HTML marker, edited in place). Fork pull requests skip the
 comment and append the same markdown to the GitHub job summary.
 Without a token, the markdown is printed. Both commits must be present
 (\`fetch-depth: 0\` in Actions). Needs pull-requests: write, not a PAT.
+The comment does not call a model unless --ai or REPOLENS_COMMENT_AI=true
+is set, REPOLENS_AI_ENABLED=true, and a provider key is configured. Those
+lines cite only edges in the diff. \`repolens badge\` never calls a model.
 
 ${EXIT_CODES}
 
 Examples:
   repolens comment --base origin/main --head HEAD
+  repolens comment --base origin/main --head HEAD --ai
+`,
+
+  ask: `
+RepoLens ask — answer a question from the dependency graph
+
+Usage:
+  repolens ask [--target <path>] [--config <path>] [--json]
+               [--deterministic] [--ai] "<question>"
+
+Options:
+  --target <path>       Repository to read (default: current directory)
+  --config <path>       Path to .repolens.yml (discovered from --target)
+  --json                Print {question, answer, citations, mode}
+  --deterministic       Do not call a model (this is the default)
+  --ai                  Ask the configured model. Requires
+                        REPOLENS_AI_ENABLED=true and a provider key.
+                        The model sees graph facts only, never source.
+  --help, -h            Show this help
+
+The default answer is deterministic and works offline. It matches
+questions such as "what depends on X", "what does X import", "why is X
+a hub", "cycles involving X", "which modules are riskiest", and
+"where is Y". Each claim cites a file and, when it is an import, an
+edge. A question the graph cannot answer is declined. It is not invented.
+
+--json is the contract the VS Code extension uses for hover text.
+Exit 2 when the question is missing or the scan matches 0 files.
+Question text is not sent in telemetry.
+
+The target directory must already exist.
+
+${EXIT_CODES}
+
+Examples:
+  repolens ask "what depends on src/lib.js"
+  repolens ask --json "where is parse"
+  repolens ask --target /path/to/repo "which modules are riskiest"
+  repolens ask --ai "why is src/index.js a hub"
 `,
 
   app: `
@@ -349,6 +397,7 @@ Commands:
   mcp         Start the stdio MCP server (also available as repolens-mcp)
   badge       Print a shields.io code-health badge (JSON, SVG, or markdown)
   comment     Print or post an architecture diff for a pull request
+  ask         Answer a question from the dependency graph, with citations
   app         Self-host the GitHub App webhook (check run and PR comment)
   version     Print the current RepoLens version
   help        Show this help message
@@ -356,7 +405,7 @@ Commands:
 Options:
   --config <path>   Path to .repolens.yml (auto-discovered if omitted)
   --target <path>   Repository path for init, doctor, migrate, demo, uninstall,
-                    badge, and comment. Must already exist.
+                    badge, comment, and ask. Must already exist.
   --format <kind>   badge: json (default), svg, markdown, or all
   --out <path>      badge: write JSON/SVG to this file instead of stdout
   --url <url>       badge: public URL of the JSON file, embedded in the markdown
@@ -364,6 +413,9 @@ Options:
   --label <text>    badge: shields.io label (default: code health)
   --base <ref>      comment: base commit or ref
   --head <ref>      comment: head commit or ref
+  --json            ask: print {question, answer, citations, mode}
+  --deterministic   ask and comment: do not call a model (ask default)
+  --ai              ask and comment: use the configured model when AI is enabled
   --port <n>        app: listen port (default 8787)
   --host <address>  app: listen address (default 127.0.0.1)
   --webhook-path    app: webhook path (default /api/github/webhooks)
@@ -404,6 +456,8 @@ Examples:
   repolens badge
   repolens badge --format markdown --url https://example.github.io/repo/repolens-badge.json
   repolens comment --base origin/main --head HEAD
+  repolens ask "what depends on src/lib.js"
+  repolens ask --json "where is parse"
   repolens app --manifest
   repolens app --port 8787
   repolens --version

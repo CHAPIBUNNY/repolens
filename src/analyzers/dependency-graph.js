@@ -798,6 +798,7 @@ export async function analyzeDependencyGraph(files, repoRoot, { coverageFiles = 
   const sourceNodeCount = result.nodes.filter((n) => !n.goPackage && !isNonProductPath(n.file || n.key)).length;
   const hubThreshold = Math.max(5, Math.round(sourceNodeCount * 0.07));
   const hubs = aggregateHubs(result.nodes, fileKeyToFile, goModulePath, hubThreshold);
+  result.orphanFiles = orphans.map((node) => ({ key: node.key, file: node.file || node.key }));
 
   // Runtime vs development packages, from the nearest package.json.
   const { runtime: externalRuntime, dev: externalDev } = await splitExternalDeps(result, repoRoot);

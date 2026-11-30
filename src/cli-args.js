@@ -20,6 +20,9 @@ const BOOLEAN_FLAGS = new Set([
   "--strict",
   "--verbose",
   "--manifest",
+  "--json",
+  "--deterministic",
+  "--ai",
   "--help",
   "-h",
   "--version",
@@ -60,15 +63,19 @@ export function parseCliArgs(argv) {
     }
   }
 
-  if (positionals.length > 1) {
+  const command = positionals[0];
+  let question = "";
+  if (command === "ask") {
+    question = positionals.slice(1).join(" ");
+  } else if (positionals.length > 1) {
     errors.push(`Unexpected argument: ${positionals.slice(1).join(" ")}`);
   }
 
-  const command = positionals[0];
   return {
     command,
     flags,
     errors,
+    question,
     help: Boolean(flags["--help"] || flags["-h"] || command === "help"),
     version: Boolean(flags["--version"] || flags["-v"] || command === "version"),
   };

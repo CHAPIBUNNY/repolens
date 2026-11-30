@@ -71,6 +71,8 @@ REPOLENS_AI_API_KEY=...
 
 > **GitHub Models (free):** Set `REPOLENS_AI_PRESET=github` in GitHub Actions — uses `GITHUB_TOKEN` automatically, no separate API key required. See [AI.md](AI.md) for details.
 
+`repolens ask` stays deterministic even when `REPOLENS_AI_ENABLED=true`, until you pass `--ai`. The MCP `ask` tool stays deterministic until the call sets `deterministic: false`. Both still need a provider key before they call a model. Question text is not sent in telemetry. See [ASK.md](ASK.md).
+
 ## MCP server
 
 | Variable | Required | Description |
@@ -83,6 +85,7 @@ REPOLENS_AI_API_KEY=...
 | Variable | Required | Description |
 |----------|----------|-------------|
 | `REPOLENS_PR_COMMENT` | No | `false` or `0` skips the architecture diff comment even on `pull_request`. The GitHub Action sets this from the `pr-comment` input. `command: comment` always comments. When `pr-comment` is true, the action posts from its own source and passes `false` into the published package so the pull request gets one comment |
+| `REPOLENS_COMMENT_AI` | No | `true` opts `repolens comment` into grounded "why it matters" lines. Also requires `REPOLENS_AI_ENABLED=true` and a provider key. The CLI flag `--ai` is the same opt-in. Unset, the comment does not call a model |
 | `REPOLENS_BADGE_OUT` | No | Path for badge JSON when `command` is `badge`. Default `repolens-badge.json`. The SVG is written beside it |
 | `REPOLENS_BADGE_URL` | No | Public http(s) URL of that JSON. shields.io fetches it. Embedded in the markdown snippet |
 | `REPOLENS_BADGE_LINK` | No | Page the badge links to. The gallery score pages link back to themselves |

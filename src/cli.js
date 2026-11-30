@@ -307,6 +307,21 @@ async function main() {
       repo: parsed.flags["--target"] || process.cwd(),
       base: parsed.flags["--base"],
       head: parsed.flags["--head"],
+      ai: Boolean(parsed.flags["--ai"]),
+      deterministic: Boolean(parsed.flags["--deterministic"]),
+    });
+    process.exit(code);
+  }
+
+  if (command === "ask") {
+    const { runAskCli } = await import("./ask/run.js");
+    const code = await runAskCli({
+      target: parsed.flags["--target"] || process.cwd(),
+      configPath: parsed.flags["--config"],
+      question: parsed.question,
+      json: Boolean(parsed.flags["--json"]),
+      ai: Boolean(parsed.flags["--ai"]),
+      deterministic: Boolean(parsed.flags["--deterministic"]),
     });
     process.exit(code);
   }
@@ -837,7 +852,7 @@ async function main() {
   }
 
   error(`Unknown command: ${command}`);
-  error("Available commands: init, doctor, migrate, publish, demo, watch, uninstall, feedback, mcp, badge, comment, version, help");
+  error("Available commands: init, doctor, migrate, publish, demo, watch, uninstall, feedback, mcp, badge, comment, ask, app, version, help");
   process.exit(EXIT_ERROR);
 }
 

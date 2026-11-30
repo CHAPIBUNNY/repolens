@@ -3,7 +3,13 @@
 This document tracks known issues, limitations, and edge cases in RepoLens. We're committed to transparency about what works, what doesn't, and what we're working on.
 
 **Last Updated:** November 2026  
-**Version:** 1.17.5
+**Version:** 1.18.0
+
+## Go doc comments read as `package main` (fixed in 1.18.0)
+
+`repolens demo` on gin-gonic/gin labeled the root `gin` module "CLI & Commands / Go command (package main)". Every root file is `package gin`. `doc.go` has an indented `package main` example inside a `/* ... */` block comment before the real clause, and `goPackageName()` matched the first `package` token in the file, including comments and strings.
+
+1.18.0 skips line comments, block comments, and string or raw-string literals, then reads the first `package` clause. A real `package main` program is still a command. A leading license block comment still leaves the following clause intact. The module catalog, system overview, business domains, and architecture overview follow that clause.
 
 ## Mixed layouts, package managers, and docs sites (fixed in 1.17.5)
 

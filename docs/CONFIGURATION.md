@@ -155,7 +155,7 @@ features:
 
 ## What actually gets generated
 
-`repolens badge` and `repolens comment` do not read `.repolens.yml`. They score or diff the git tree directly. `publish` builds the document plan in `src/ai/document-plan.js` (17 documents). `documentation.sections` filters that plan when it is set. Otherwise `features` can turn individual documents off. With neither filter, all 17 are generated. Each generated Markdown document ends with the Docs by RepoLens badge unless `branding` is off.
+`repolens badge` and `repolens comment` do not read `.repolens.yml`. They score or diff the git tree directly. `repolens comment --ai` still does not read `ai.enabled` from the file; it uses `REPOLENS_AI_ENABLED` and a provider key in the environment. `repolens ask` does read `.repolens.yml` when one is present (scan globs and `ai.enabled` for `--ai`). With no config it uses the same language detection as `demo`. Ask stays deterministic unless `--ai` is passed. See [ASK.md](ASK.md). `publish` builds the document plan in `src/ai/document-plan.js` (17 documents). `documentation.sections` filters that plan when it is set. Otherwise `features` can turn individual documents off. With neither filter, all 17 are generated. Each generated Markdown document ends with the Docs by RepoLens badge unless `branding` is off.
 
 `outputs.pages` is still required, and its keys are the frozen schema allowlist:
 
