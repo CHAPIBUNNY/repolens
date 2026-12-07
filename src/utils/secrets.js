@@ -19,6 +19,7 @@ const SECRET_PATTERNS = [
   
   // OAuth Tokens
   { name: "Slack Token", pattern: /xox[baprs]-[a-zA-Z0-9-]{10,}/, severity: "critical" },
+  { name: "Slack Incoming Webhook", pattern: /https:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9/]+/, severity: "critical" },
   { name: "Bearer Token", pattern: /Bearer\s+[a-zA-Z0-9_-]{20,}/, severity: "high" },
   
   // Cloud Provider Keys

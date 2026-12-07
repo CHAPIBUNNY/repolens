@@ -2,13 +2,13 @@
 
 This document outlines the development path for RepoLens — what's shipped, what's next, and where we're headed.
 
-**Current Version:** 1.18.1  
+**Current Version:** 1.19.0  
 **npm Package:** `@chappibunny/repolens`  
-**Last Updated:** November 2026
+**Last Updated:** December 2026
 
 ---
 
-## What's Shipped (v0.1.0 → v1.18.1)
+## What's Shipped (v0.1.0 → v1.19.0)
 
 Everything below is live, tested, and available on npm.
 
@@ -164,6 +164,13 @@ Everything below is live, tested, and available on npm.
 - ✅ `server.json` for the MCP Registry (`io.github.CHAPIBUNNY/repolens`) and `smithery.yaml`
 - ✅ Composite GitHub Action **RepoLens Architecture Docs** (`action.yml`). Marketplace listing is a release checkbox
 - ✅ Docs by RepoLens badge on generated Markdown, on by default, `branding: false` to disable
+
+## v1.19.0 — Slack notifications
+
+- ✅ Opt-in Slack incoming webhooks. Set `SLACK_WEBHOOK_URL` (`https://hooks.slack.com/services/...`). The URL is never logged, and error text that contains it is redacted. Nothing is sent when the variable is unset or `slack.enabled` is false
+- ✅ `slack` in `.repolens.yml`: `enabled`, `notifyOn`, `significantThreshold`, `branches`, and `events` (`publish`, `drift`, `cycles`). `repolens publish` sends them. `repolens doctor` checks the variable without printing it. `repolens init` can write the block
+- ✅ Python imports under `if __name__ == "__main__":` are deferred, not load-time edges
+- ✅ `repolens ask` also matches "what cycles are there?" and "what are the hubs?"
 
 ## v1.18.1 — Update check and MCP registry
 
@@ -321,7 +328,7 @@ Planned in this order:
 
 1. [x] Java and C# language support — analyzers for Java (Maven/Gradle modules, package/import graph, Spring conventions) and C# (`.sln`/`.csproj` projects, namespace/`using` graph), giving the same module map, dependency graph, cycles, hubs, patterns, and PR comment as JS/TS/Python/Go. Shipped in 1.17.0: dependency graph, package / namespace cycles, hubs, orphans, code health, badge, and PR comment. 1.17.1 splits Java modules by package and groups package cycles. Not done: Spring and ASP.NET framework and pattern detection, and a C# module map split by `.csproj` (C# modules still follow folders); see [KNOWN_ISSUES.md](KNOWN_ISSUES.md)
 2. [x] Grounded AI explanations and Q&A — builds on the existing optional AI layer (`REPOLENS_AI_ENABLED`): plain-English "why it matters + suggested fix" under the PR architecture-diff comment, `repolens ask "<question>"` CLI and an MCP `ask` tool answering from RepoLens's own graph with file citations, and VS Code hover explanations per module. Off by default, bring-your-own key, every claim backed by a real graph edge. This sits on top of the map RepoLens already pushes out unasked (every module, cycle and hub, regenerated on each PR), because a chat answer only covers what someone thought to ask. A new contributor does not know what to ask, so the full map is the baseline and Q&A is for follow-up. Shipped in 1.18.0: `repolens ask` (deterministic by default, `--json` contract, `--ai` opt-in), an MCP `ask` tool (deterministic unless `deterministic: false`), and opt-in "why it matters + suggested fix" lines on the PR architecture comment. Every cited file or edge is checked against the graph. VS Code hover explanations ship in the extension repo (CHAPIBUNNY/repolens-vscode) as a follow-up using `repolens ask --json`. The hover UI is not in this release
-3. [ ] Slack notifications
+3. [x] Slack notifications — opt-in incoming webhook (`SLACK_WEBHOOK_URL`, never logged, redacted in errors) on publish, architecture drift, and new cycles. `slack` in `.repolens.yml` chooses `notifyOn` and `events` (`publish`, `drift`, `cycles`). Shipped in 1.19.0
 4. [ ] Custom webhook support
 5. [ ] Cross-repository architecture analysis
 6. [ ] Security boundary validation

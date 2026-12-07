@@ -309,6 +309,57 @@ export function validateConfig(config) {
     }
   }
 
+  // Validate Slack configuration (optional, opt-in notifications)
+  if (config.slack !== undefined) {
+    if (typeof config.slack !== "object" || Array.isArray(config.slack)) {
+      errors.push("slack must be an object");
+    } else {
+      if (config.slack.notifyOn !== undefined) {
+        const validOptions = ["always", "significant", "never"];
+        if (!validOptions.includes(config.slack.notifyOn)) {
+          errors.push(`slack.notifyOn must be one of: ${validOptions.join(", ")}`);
+        }
+      }
+
+      if (config.slack.significantThreshold !== undefined) {
+        if (typeof config.slack.significantThreshold !== "number") {
+          errors.push("slack.significantThreshold must be a number");
+        } else if (config.slack.significantThreshold < 0 || config.slack.significantThreshold > 100) {
+          errors.push("slack.significantThreshold must be between 0 and 100");
+        }
+      }
+
+      if (config.slack.branches !== undefined) {
+        if (!Array.isArray(config.slack.branches)) {
+          errors.push("slack.branches must be an array");
+        } else {
+          config.slack.branches.forEach((branch, idx) => {
+            if (typeof branch !== "string") {
+              errors.push(`slack.branches[${idx}] must be a string`);
+            }
+          });
+        }
+      }
+
+      if (config.slack.enabled !== undefined && typeof config.slack.enabled !== "boolean") {
+        errors.push("slack.enabled must be a boolean");
+      }
+
+      if (config.slack.events !== undefined) {
+        const validEvents = ["publish", "drift", "cycles"];
+        if (!Array.isArray(config.slack.events)) {
+          errors.push("slack.events must be an array");
+        } else {
+          config.slack.events.forEach((event, idx) => {
+            if (!validEvents.includes(event)) {
+              errors.push(`slack.events[${idx}] must be one of: ${validEvents.join(", ")}`);
+            }
+          });
+        }
+      }
+    }
+  }
+
   // Validate feature flags (optional)
   if (config.features !== undefined) {
     if (typeof config.features !== "object" || Array.isArray(config.features)) {
@@ -442,6 +493,7 @@ const VALID_CONFIG_KEYS = [
   "github_wiki",
   "obsidian",
   "discord",
+  "slack",
   "features",
   "ai",
   "documentation",

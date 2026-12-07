@@ -84,11 +84,45 @@ export function parseIntent(question) {
   ) {
     return { intent: "orphans", subject: "" };
   }
-  if (q === "what cycles" || q === "which cycles" || q === "cycles" || q === "circular dependencies") {
+  if (CYCLE_QUESTIONS.has(q)) {
     return { intent: "cycles", subject: "" };
+  }
+  if (HUB_QUESTIONS.has(q)) {
+    return { intent: "hubs", subject: "" };
   }
   return { intent: "unknown", subject: "" };
 }
+
+const CYCLE_QUESTIONS = new Set([
+  "what cycles",
+  "which cycles",
+  "cycles",
+  "circular dependencies",
+  "circular dependency",
+  "dependency cycles",
+  "what cycles are there",
+  "which cycles are there",
+  "what are the cycles",
+  "what are the circular dependencies",
+  "are there any cycles",
+  "are there cycles",
+  "are there any circular dependencies",
+  "list cycles",
+  "list the cycles",
+  "show cycles",
+]);
+
+const HUB_QUESTIONS = new Set([
+  "what are the hubs",
+  "which are the hubs",
+  "what hubs",
+  "which hubs",
+  "hubs",
+  "list hubs",
+  "list the hubs",
+  "what are the hub files",
+  "which files are hubs",
+]);
 
 function normToken(value) {
   return String(value || "")
@@ -308,6 +342,27 @@ export function answerDeterministic(question, facts) {
   }
 
   if (intent === "cycles") return cycleAnswer(asked, facts.cycles || [], facts, "");
+
+  if (intent === "hubs") {
+    const hubs = facts.hubs || [];
+    if (!hubs.length) {
+      return {
+        question: asked,
+        answer: "The dependency graph lists no hubs.",
+        citations: [],
+        mode: "deterministic",
+        unanswered: false,
+      };
+    }
+    const shown = hubs.slice(0, 10);
+    return {
+      question: asked,
+      answer: `The graph's hubs, by importer count, are ${shown.map((hub) => `${hub.key} (${hub.importedBy})`).join(", ")}.${limitNote(shown.length, hubs.length)}`,
+      citations: dedupeCitations(shown.map((hub) => cite(facts, hub.key))),
+      mode: "deterministic",
+      unanswered: false,
+    };
+  }
 
   if (intent === "orphans") {
     const orphans = facts.orphans || [];

@@ -4,6 +4,36 @@ All notable changes to RepoLens will be documented in this file.
 
 ## Unreleased
 
+## 1.19.0 (2026-12-07)
+
+Opt-in Slack incoming-webhook notifications, a Python `__main__` import fix, and dependency updates.
+
+### Slack notifications
+
+- `SLACK_WEBHOOK_URL` opts in to a Slack incoming webhook (`https://hooks.slack.com/services/...`). Nothing is sent when the variable is unset or `slack.enabled` is `false`. The URL is never logged. Error text that contains it is redacted before it is written.
+- Optional `slack` config on schema v1: `enabled`, `notifyOn` (`always`, `significant`, `never`), `significantThreshold`, `branches`, and `events` (`publish`, `drift`, `cycles`). An omitted `events` list means all three. Existing configs keep working. `configVersion` stays 1.
+- On `repolens publish`, `publish` uses the same coverage threshold as Discord. `drift` sends architecture drift since the baseline (warning or critical when `notifyOn` is `significant`). `cycles` sends when the cycle count rose above that baseline.
+- `repolens init` can write the Slack block and `SLACK_WEBHOOK_URL`. `repolens doctor` checks the variable and does not print it. `repolens publish --help` documents the opt-in.
+
+### Fixes
+
+- Python imports under `if __name__ == "__main__":` are deferred. They run only when the file is executed as a script, so a cycle that closes only through that block is listed with the deferred cycles and is not counted. On Textualize/rich, `palette.py` and `repr.py` import other rich modules only inside that guard. Those edges were counted, and the graph reported 50 circular dependencies. It now reports 0 load-time cycles, 49 deferred cycles, and 517 import edges (was 579).
+- `repolens ask` matches "what cycles are there?" (and the other no-subject cycle phrases) and "what are the hubs?".
+
+### Dependencies
+
+- `actions/setup-node` 7.2.0 (`8fccf15`). Supersedes Dependabot #75.
+- `softprops/action-gh-release` 3.0.5 (`88b7839`). Supersedes Dependabot #76.
+- `@sentry/node` 11.23.0. Dependabot #77 proposed 11.22.0.
+- `minimatch` 11.0.10, forced with an override. Supersedes Dependabot #78 and fixes Dependabot alert #34.
+- `cross-spawn` 7.1.2 (kept below 8). `npm audit` reported a critical advisory on 7.0.0–7.1.0, reachable through `@modelcontextprotocol/sdk`.
+- `dotenv` 18.0.10, `js-yaml` 5.5.1, `tinyexec` 1.5.1.
+- `npm audit` and `npm audit --omit=dev` report no vulnerabilities.
+
+### Hands-on
+
+- `init --quick`, `doctor`, `demo`, `publish`, and `ask --json` on fastify/fastify (JavaScript), Textualize/rich (Python), and uber-go/zap (Go). Language detection matched. Non-test Go file counts matched the module catalog (zapcore 21, zap 16). fastify `lib/` was 31 files. rich's `rich/` package was 100 Python files (77 plus `_unicode_data` 23). Hubs such as `lib/symbols` (21 importers), `rich/console.py` (37), and `go.uber.org/zap/zapcore` (22) lined up with the source. fastify and zap reported no cycles. `publish` on fastify finished in under a second (scan 53ms, total 439ms).
+
 ## 1.18.1 (2026-11-30)
 
 The update check no longer recommends installing an older release, and the MCP registry workflow skips a version that is already published.

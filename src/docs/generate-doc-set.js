@@ -231,7 +231,7 @@ export async function generateDocumentSet(scanResult, config, diffData = null, p
   // Run afterRender hook
   if (pluginManager) {
     const rendered = await pluginManager.runHook("afterRender", documents);
-    return { documents: rendered, artifacts, config, codeHealth: codeHealthResult };
+    return { documents: rendered, artifacts, config, codeHealth: codeHealthResult, drift: driftResult, cycles: depGraph?.cycles || [] };
   }
 
   return {
@@ -239,6 +239,8 @@ export async function generateDocumentSet(scanResult, config, diffData = null, p
     artifacts,
     config,
     codeHealth: codeHealthResult,
+    drift: driftResult,
+    cycles: depGraph?.cycles || [],
   };
 }
 

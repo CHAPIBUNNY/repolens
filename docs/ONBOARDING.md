@@ -1,6 +1,6 @@
 # RepoLens — Onboarding Guide
 
-Complete step-by-step setup for RepoLens 1.18.1: publishers (Notion, Confluence, GitHub Wiki, Obsidian, Markdown), AI enhancement, Discord notifications, the MCP server, and CI/CD automation.
+Complete step-by-step setup for RepoLens 1.19.0: publishers (Notion, Confluence, GitHub Wiki, Obsidian, Markdown), AI enhancement, Discord and Slack notifications, the MCP server, and CI/CD automation.
 
 > **Quick start:** For a 60-second setup, see the [Quick Start](README.md#-quick-start-60-seconds) in the README.
 
@@ -402,6 +402,39 @@ Get notified when documentation changes significantly — rich embeds with cover
 
 ---
 
+## Step 11: Slack Notifications (Optional)
+
+Opt-in. Nothing is sent until `SLACK_WEBHOOK_URL` is set. RepoLens never prints that URL.
+
+### Setup
+
+1. **Create an incoming webhook** in Slack: Apps → Incoming Webhooks. The URL looks like `https://hooks.slack.com/services/T.../B.../...`.
+
+2. **Add to the environment** (do not commit the real value):
+   ```bash
+   SLACK_WEBHOOK_URL=https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXX
+   ```
+
+3. **Configure in `.repolens.yml`** (optional):
+   ```yaml
+   slack:
+     enabled: true
+     notifyOn: significant       # always, significant, or never
+     significantThreshold: 10
+     events:                     # omitted means all three
+       - publish
+       - drift
+       - cycles
+     branches:
+       - main
+   ```
+
+4. **Add the GitHub Actions secret** `SLACK_WEBHOOK_URL`.
+
+`publish` follows the coverage threshold. `drift` is architecture drift since the baseline (warning or critical when `notifyOn` is `significant`). `cycles` is sent when the cycle count rose above that baseline. `repolens doctor` reports whether the variable is set and does not print it.
+
+---
+
 ## Use the GitHub Action
 
 Instead of a hand-written `npx` step, you can call the composite action in `action.yml`. `publish`, `demo`, and `doctor` run the published `@chappibunny/repolens` package. `comment` and `badge` run from the action checkout. The `v1.17.0` tag and the npm release both have to exist first.
@@ -420,7 +453,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
-      - uses: CHAPIBUNNY/repolens@v1.18.1
+      - uses: CHAPIBUNNY/repolens@v1.19.0
         with:
           command: publish
           config: .repolens.yml
@@ -428,7 +461,7 @@ jobs:
           pr-comment: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
 ```
 
-`command` accepts `publish`, `demo`, `doctor`, `comment`, and `badge`. Architecture comments and the code-health badge run from the action checkout on `v1.18.1`. The `v1.15.1` tag only runs the first three, via the published npm package.
+`command` accepts `publish`, `demo`, `doctor`, `comment`, and `badge`. Architecture comments and the code-health badge run from the action checkout on `v1.19.0`. The `v1.15.1` tag only runs the first three, via the published npm package.
 
 ```yaml
 name: RepoLens architecture comment
@@ -444,7 +477,7 @@ jobs:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           fetch-depth: 0
-      - uses: CHAPIBUNNY/repolens@v1.18.1
+      - uses: CHAPIBUNNY/repolens@v1.19.0
         with:
           command: comment
 ```

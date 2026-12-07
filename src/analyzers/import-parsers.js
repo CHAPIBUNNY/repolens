@@ -475,6 +475,12 @@ function stripPythonNoise(source) {
       i = nl;
       continue;
     }
+    if ((ch === '"' || ch === "'") && source.startsWith(`${ch}__main__${ch}`, i)) {
+      // Keep the script-entry guard visible after strings are blanked.
+      out += " __MAIN__ ";
+      i += "__main__".length + 2;
+      continue;
+    }
     if (ch === '"' || ch === "'") {
       const triple = source.slice(i, i + 3) === ch.repeat(3);
       const quote = triple ? ch.repeat(3) : ch;
@@ -603,6 +609,12 @@ function classHeader(statement) {
   return { rest: match[1].trim() };
 }
 
+function mainGuardHeader(statement) {
+  const match = statement.match(/^if\s+(?:__name__\s*==\s*__MAIN__|__MAIN__\s*==\s*__name__)\s*:(.*)$/);
+  if (!match) return null;
+  return { rest: match[1].trim() };
+}
+
 function otherBlockHeader(statement) {
   const match = statement.match(/^(?:if|elif|else|for|while|try|except|finally|with|match|case|async\s+for|async\s+with)\b.*:(.*)$/);
   if (!match) return null;
@@ -617,7 +629,9 @@ function otherBlockHeader(statement) {
  * Imports under `if TYPE_CHECKING:` / `if typing.TYPE_CHECKING:` (including
  * `import typing as t` and one-line forms) are typeOnly and must not become
  * runtime edges. Imports inside a function or method are deferred: they run
- * when the function runs, not at module import time.
+ * when the function runs, not at module import time. Imports under
+ * `if __name__ == "__main__":` run only when the file is executed as a
+ * script, so they are deferred too.
  */
 export function extractPythonImports(source) {
   const stripped = stripPythonNoise(source).replace(/\\\n/g, " ");
@@ -648,7 +662,7 @@ export function extractPythonImports(source) {
     if (!statement) return;
     const kinds = kindsAt(bufIndent);
     const typeOnly = kinds.includes("type_checking");
-    const deferred = !typeOnly && kinds.includes("function");
+    const deferred = !typeOnly && (kinds.includes("function") || kinds.includes("main"));
 
     const typeHeader = typeCheckingHeader(statement, aliases, flags);
     if (typeHeader) {
@@ -666,6 +680,12 @@ export function extractPythonImports(source) {
     if (clsHeader) {
       openBlock("class", bufIndent);
       if (clsHeader.rest) pushPythonImport(imports, clsHeader.rest, typeOnly, deferred);
+      return;
+    }
+    const mainHeader = mainGuardHeader(statement);
+    if (mainHeader) {
+      openBlock("main", bufIndent);
+      if (mainHeader.rest) pushPythonImport(imports, mainHeader.rest, typeOnly, !typeOnly);
       return;
     }
     const otherHeader = otherBlockHeader(statement);

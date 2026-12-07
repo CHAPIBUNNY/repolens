@@ -262,6 +262,12 @@ Obsidian publishing does not read environment variables and does not make networ
 
 **Fix:** Create a new webhook in Discord (Server Settings → Integrations → Webhooks) and update `DISCORD_WEBHOOK_URL`.
 
+### Slack: notification skipped, or `Slack webhook URL is not a valid https incoming webhook`
+
+**Cause:** `SLACK_WEBHOOK_URL` is unset, `slack.enabled` is false, or the value is not an `https://hooks.slack.com/services/...` incoming webhook. RepoLens does not print the value.
+
+**Fix:** Create an incoming webhook in Slack (Apps → Incoming Webhooks) and set `SLACK_WEBHOOK_URL`. Leave it unset to send nothing. `slack.events` chooses `publish`, `drift`, and `cycles`.
+
 ---
 
 ## AI Issues
@@ -363,7 +369,7 @@ REPOLENS_AI_TIMEOUT_MS=120000  # 2 minutes
 
 **Fix:**
 
-- Use `CHAPIBUNNY/repolens@v1.18.1` (or a later tag) with `command: comment`. Tag `v1.15.1` does not contain that mode
+- Use `CHAPIBUNNY/repolens@v1.19.0` (or a later tag) with `command: comment`. Tag `v1.15.1` does not contain that mode
 - Set `fetch-depth: 0`
 - Set `permissions: contents: read` and `pull-requests: write`
 - For a fork, open the job summary. RepoLens writes the diff there and exits 0

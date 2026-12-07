@@ -69,6 +69,11 @@ const ERROR_CATALOG = {
     cause: "The DISCORD_WEBHOOK_URL environment variable doesn't contain a valid Discord webhook URL.",
     fix: "Set DISCORD_WEBHOOK_URL to a valid webhook URL from Discord (Server Settings → Integrations → Webhooks).",
   },
+  SLACK_WEBHOOK_INVALID: {
+    message: "Slack webhook URL is invalid",
+    cause: "SLACK_WEBHOOK_URL is not an https Slack incoming webhook (hooks.slack.com/services/...).",
+    fix: "Create an incoming webhook in Slack (Apps → Incoming Webhooks) and set SLACK_WEBHOOK_URL. RepoLens does not print the URL.",
+  },
   FILE_PERMISSION_DENIED: {
     message: "Permission denied",
     cause: "RepoLens doesn't have permission to read or write the specified file.",

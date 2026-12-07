@@ -25,7 +25,7 @@ from patterns    stack patterns      with insights       + Confluence pages
 - Detects build tools (Vite, Webpack, Turbo, esbuild)
 - Identifies test frameworks (Vitest, Jest, Playwright)
 - Scores code health for JavaScript/TypeScript, Python, Go, Java, and C# (regex complexity, not an AST)
-- Builds an import graph for JavaScript/TypeScript, Python, Go, Java, and C#. Java and C# edges come from type names (`java-csharp.js`): Java imports, on-demand and static imports, same-package types, and Maven/Gradle modules; C# `using` directives resolved in the enclosing namespace, global usings, and `.csproj` project references. Their cycles are listed between packages / namespaces, not classes, one strongly connected group per entry. JS/TS path aliases (tsconfig `paths`, Vite `resolve.alias`) resolve to local files (`path-aliases.js`). Comments, strings, and Node.js built-ins are skipped. Python `TYPE_CHECKING` blocks and function-local imports are not runtime edges; `from pkg import submodule` resolves to the submodule when it exists. TypeScript type-only imports are not runtime edges: `import type` / `export type` / all-`type` specifier lists, and imports the compiler removes because every name is an interface or type alias or is used only in type positions (`ts-elision.js`; off under `verbatimModuleSyntax`, `preserveValueImports`, `importsNotUsedAsValues: "preserve"`, `erasableSyntaxOnly`, and in decorated files under `emitDecoratorMetadata`; usage inference is also off when part of the tsconfig `extends` chain is not in the checkout). Cycles that close only through them are listed as type-only cycles and not counted. Go `*_test.go` files are not graph nodes. Go hub rows are packages, not files
+- Builds an import graph for JavaScript/TypeScript, Python, Go, Java, and C#. Java and C# edges come from type names (`java-csharp.js`): Java imports, on-demand and static imports, same-package types, and Maven/Gradle modules; C# `using` directives resolved in the enclosing namespace, global usings, and `.csproj` project references. Their cycles are listed between packages / namespaces, not classes, one strongly connected group per entry. JS/TS path aliases (tsconfig `paths`, Vite `resolve.alias`) resolve to local files (`path-aliases.js`). Comments, strings, and Node.js built-ins are skipped. Python `TYPE_CHECKING` blocks, function-local imports, and imports under `if __name__ == "__main__":` are not runtime edges; `from pkg import submodule` resolves to the submodule when it exists. TypeScript type-only imports are not runtime edges: `import type` / `export type` / all-`type` specifier lists, and imports the compiler removes because every name is an interface or type alias or is used only in type positions (`ts-elision.js`; off under `verbatimModuleSyntax`, `preserveValueImports`, `importsNotUsedAsValues: "preserve"`, `erasableSyntaxOnly`, and in decorated files under `emitDecoratorMetadata`; usage inference is also off when part of the tsconfig `extends` chain is not in the checkout). Cycles that close only through them are listed as type-only cycles and not counted. Go `*_test.go` files are not graph nodes. Go hub rows are packages, not files
 - Infers module relationships and dependencies. Pattern names cite the path token or import that matched. Test files are not evidence, and neither are the generic folder names `src` and `lib`. A package with `main`, `module`, or `exports` is a library, so it gets no CLI pattern. "API route pattern" requires an `api`, `routes`, `router`, `endpoint`, `controller`, or `handler` directory
 
 **Render Phase:**
@@ -74,7 +74,7 @@ bin/repolens.js
         ├── src/mcp/             server.js, tools.js, workspace.js
         ├── src/delivery/        comment.js, architecture-comment.js, comment-constants.js
         ├── src/github-app/      manifest, signature, auth, checkout, handler, server, run
-        ├── src/integrations/    discord.js
+        ├── src/integrations/    discord.js, slack.js
         └── src/plugins/         loader.js, manager.js
 ```
 
@@ -151,7 +151,8 @@ repolens/
 │   │   ├── obsidian.js      # Obsidian vault publisher (local files, no network)
 │   │   └── markdown.js      # Local Markdown generation
 │   ├── integrations/
-│   │   └── discord.js       # Discord webhook notifications
+│   │   ├── discord.js       # Discord webhook notifications
+│   │   └── slack.js         # Slack incoming-webhook notifications (publish, drift, new cycles)
 │   ├── badge.js             # shields.io code-health JSON, square SVG, markdown snippet
 │   ├── delivery/
 │   │   ├── comment.js       # Short PR comment used by publish

@@ -133,6 +133,12 @@ outputs:
 | `discord.notifyOn` | string | `"always"`, `"significant"`, or `"never"` |
 | `discord.significantThreshold` | number | 0–100, coverage threshold |
 | `discord.branches` | string[] | Branch filter for Discord |
+| `slack` | object | Slack incoming-webhook notifications. Optional. Added in 1.19.0. Existing configs keep working |
+| `slack.enabled` | boolean | `false` sends nothing. Otherwise on when `SLACK_WEBHOOK_URL` is set |
+| `slack.notifyOn` | string | `"always"`, `"significant"`, or `"never"` |
+| `slack.significantThreshold` | number | 0–100, coverage threshold for the publish event |
+| `slack.branches` | string[] | Branch filter for Slack |
+| `slack.events` | string[] | `"publish"`, `"drift"`, and/or `"cycles"`. Omitted means all three |
 | `features` | object | Feature flags (boolean values) |
 | `branding` | boolean or object | Docs badge. Default on. `false` or `{ badge: false }` disables it |
 | `ai` | object | AI configuration |
@@ -261,6 +267,7 @@ hooks: {
 | `CONFLUENCE_SPACE_KEY` | Confluence publishing |
 | `CONFLUENCE_PARENT_PAGE_ID` | Confluence nesting. `doctor` warns when it is unset. Publish still runs and creates pages at the space root |
 | `DISCORD_WEBHOOK_URL` | Discord notifications |
+| `SLACK_WEBHOOK_URL` | Slack incoming-webhook notifications (`publish`, architecture drift, new cycles). The value is never logged |
 
 ### AI
 

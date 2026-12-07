@@ -58,6 +58,19 @@ discord:
     - main
     - develop
 
+# Slack incoming-webhook notifications (optional, opt-in)
+# Nothing is sent until SLACK_WEBHOOK_URL is set. The URL is never logged.
+slack:
+  enabled: true                  # Default: on when SLACK_WEBHOOK_URL is set
+  notifyOn: significant          # Options: always, significant, never
+  significantThreshold: 10       # publish event: coverage change percent
+  branches:
+    - main
+  events:                        # omitted means all three
+    - publish
+    - drift
+    - cycles
+
 # File scanning configuration
 scan:
   include:
@@ -138,6 +151,11 @@ features:
 | `discord.notifyOn` | string | No | Notification policy: `always`, `significant`, `never` (default: `significant`) |
 | `discord.significantThreshold` | number | No | Change % threshold for notifications (default: `10`) |
 | `discord.branches` | array | No | Branch filter for notifications. Supports globs. (default: all) |
+| `slack.enabled` | boolean | No | Opt-in Slack notifications. Default: on when `SLACK_WEBHOOK_URL` is set, off when that variable is unset. `false` sends nothing. |
+| `slack.notifyOn` | string | No | `always`, `significant`, or `never` (default: `significant`) |
+| `slack.significantThreshold` | number | No | Coverage-change percent for the `publish` event (default: `10`). Under `significant`, architecture drift is sent only for warning or critical drift, and new cycles are sent when the cycle count rose. |
+| `slack.branches` | array | No | Branch filter. Supports globs. Default: the branch being published. |
+| `slack.events` | array | No | `publish`, `drift`, and/or `cycles`. Omitted means all three. |
 | `scan.include` | array | Yes | Glob patterns for files to scan. Absolute patterns are rejected. |
 | `scan.ignore` | array | Yes | Glob patterns to exclude. The key is `ignore`. `scan.exclude` is not a config field. Your patterns are always applied. |
 | `scan.include_dev_artifacts` | boolean | No | Default `false`. Snapshot directories (`__snapshots__`, `*.snap`), `sample`/`samples`, `example`/`examples`, `tutorial`/`tutorials`, `fixture`/`fixtures`/`__fixtures__`, `e2e-fixture`/`e2e-fixtures`, and `generated` are skipped (file count, orphans, type graph, onboarding priority, and entry-point flows). Set `true` to scan them. Patterns you put in `scan.ignore` still apply. |
