@@ -362,6 +362,8 @@ jobs:
           # Option A: GitHub Models (free — uses GITHUB_TOKEN)
           REPOLENS_AI_PROVIDER: github
           GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          DISCORD_WEBHOOK_URL: \${{ secrets.DISCORD_WEBHOOK_URL }}
+          SLACK_WEBHOOK_URL: \${{ secrets.SLACK_WEBHOOK_URL }}
           # Option B: OpenAI / Anthropic / Google (comment out Option A, uncomment below)
           # REPOLENS_AI_API_KEY: \${{ secrets.REPOLENS_AI_API_KEY }}
           # REPOLENS_AI_PROVIDER: openai_compatible  # or: anthropic, google
@@ -392,6 +394,10 @@ CONFLUENCE_PARENT_PAGE_ID=
 # REPOLENS_AI_PROVIDER=github
 # Uses GITHUB_TOKEN automatically — no separate API key needed
 # REPOLENS_AI_MODEL=gpt-4o-mini
+
+# Notifications (optional). Incoming webhook URLs. Do not commit real values.
+# DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/xxx/xxx
+# SLACK_WEBHOOK_URL=https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXX
 `;
 
 const DEFAULT_REPOLENS_README = `# RepoLens Documentation
@@ -427,6 +433,10 @@ If you configured Notion credentials during setup, documentation will publish au
 ### Obsidian and GitHub Wiki
 
 Obsidian writes notes into a folder in a local vault. Set \`obsidian.vault\` in \`.repolens.yml\`. No API key and no network. GitHub Wiki needs \`github_wiki\` in \`publishers\` and \`GITHUB_TOKEN\`.
+
+### Slack notifications
+
+Optional. Set \`SLACK_WEBHOOK_URL\` to an https Slack incoming webhook (\`hooks.slack.com/services/...\`). RepoLens never prints that URL. \`slack.events\` in \`.repolens.yml\` chooses \`publish\`, \`drift\`, and \`cycles\`. Nothing is sent until the variable is set.
 
 ### Confluence Publishing
 
@@ -1271,6 +1281,21 @@ async function runInteractiveWizard(repoRoot) {
       githubSecretsNeeded.push("DISCORD_WEBHOOK_URL");
     }
 
+    // 8. Slack notifications (opt-in incoming webhook)
+    info("\n🔔 Slack Notifications");
+    const enableSlack = (await ask("   Enable Slack notifications? (y/N): ")).trim().toLowerCase() === "y";
+
+    let slackWebhook = null;
+    if (enableSlack) {
+      info("   Create an incoming webhook in Slack: Apps → Incoming Webhooks");
+      info("   The URL is stored in .env and is not printed back.");
+      slackWebhook = (await ask("   SLACK_WEBHOOK_URL (leave blank to skip): ")).trim() || null;
+      if (slackWebhook) {
+        credentials.slack = { webhookUrl: slackWebhook };
+      }
+      githubSecretsNeeded.push("SLACK_WEBHOOK_URL");
+    }
+
     // Summary
     info("\n" + "═".repeat(60));
     info("📋 Configuration Summary");
@@ -1281,6 +1306,7 @@ async function runInteractiveWizard(repoRoot) {
     info(`   Scan:       ${preset.label}`);
     info(`   Branches:   ${branches.join(", ")}`);
     info(`   Discord:    ${enableDiscord ? "Enabled" : "Disabled"}`);
+    info(`   Slack:      ${enableSlack ? "Enabled" : "Disabled"}`);
 
     // GitHub secrets summary
     const uniqueSecrets = [...new Set(githubSecretsNeeded)];
@@ -1310,6 +1336,7 @@ async function runInteractiveWizard(repoRoot) {
       preset, 
       branches, 
       enableDiscord,
+      enableSlack,
       credentials,
       githubSecretsNeeded: uniqueSecrets,
       obsidian,
@@ -1383,6 +1410,18 @@ function buildWizardConfig(answers) {
     lines.push(`  enabled: true`);
     lines.push(`  notifyOn: significant`);
     lines.push(`  significantThreshold: 10`);
+  }
+
+  if (answers.enableSlack) {
+    lines.push(``);
+    lines.push(`slack:`);
+    lines.push(`  enabled: true`);
+    lines.push(`  notifyOn: significant`);
+    lines.push(`  significantThreshold: 10`);
+    lines.push(`  events:`);
+    lines.push(`    - publish`);
+    lines.push(`    - drift`);
+    lines.push(`    - cycles`);
   }
 
   if (answers.enableAi) {
@@ -1490,6 +1529,12 @@ function buildEnvFromCredentials(credentials) {
   if (credentials.discord) {
     lines.push("# Discord Notifications");
     lines.push(`DISCORD_WEBHOOK_URL=${credentials.discord.webhookUrl}`);
+    lines.push("");
+  }
+
+  if (credentials.slack) {
+    lines.push("# Slack Notifications");
+    lines.push(`SLACK_WEBHOOK_URL=${credentials.slack.webhookUrl}`);
     lines.push("");
   }
   

@@ -92,6 +92,10 @@ describe("ask intent parsing and citations", () => {
     expect(parseIntent("cycles involving src/a.js").intent).toBe("cycles");
     expect(parseIntent("which modules are riskiest").intent).toBe("risk");
     expect(parseIntent("where is parse.js").intent).toBe("where");
+    expect(parseIntent("what cycles are there?").intent).toBe("cycles");
+    expect(parseIntent("what cycles are there?").subject).toBe("");
+    expect(parseIntent("are there any cycles").intent).toBe("cycles");
+    expect(parseIntent("what are the hubs?").intent).toBe("hubs");
     expect(parseIntent("what is the weather today").intent).toBe("unknown");
   });
 
@@ -128,6 +132,14 @@ describe("ask intent parsing and citations", () => {
       const hub = answerDeterministic("why is src/a.js a hub", facts);
       expect(hub.answer).toMatch(/not a hub|is a hub/);
       expect(hub.citations.length).toBeGreaterThan(0);
+
+      const listedCycles = answerDeterministic("what cycles are there?", facts);
+      expect(listedCycles.unanswered).not.toBe(true);
+      expect(listedCycles.answer).toMatch(/Cycle:|no cycles/);
+
+      const hubs = answerDeterministic("what are the hubs?", facts);
+      expect(hubs.unanswered).not.toBe(true);
+      expect(hubs.answer).toMatch(/hub/i);
 
       const cycles = answerDeterministic("cycles involving src/a.js", facts);
       expect(cycles.answer).toMatch(/src\/a -> src\/b|src\/b -> src\/a/);

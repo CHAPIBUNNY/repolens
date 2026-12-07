@@ -452,6 +452,8 @@ describe("Architecture Drift Detector", () => {
     const current = { ...baseline, depGraphCycleCount: 3 };
     const result = detectDrift(baseline, current);
     expect(result.drifts.some(d => d.category === "cycles" && d.type === "increased")).toBe(true);
+    expect(result.baselineCycleCount).toBe(0);
+    expect(result.cycleCount).toBe(3);
   });
 
   it("saves and loads baseline", async () => {

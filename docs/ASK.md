@@ -32,7 +32,8 @@ Deterministic questions it matches:
 - what depends on X / who imports X
 - what does X import
 - why is X a hub / is X a hub
-- cycles involving X, or cycles with no subject
+- cycles involving X, or cycles with no subject (`what cycles`, `what cycles are there`, `what are the cycles`, `are there any cycles`)
+- what are the hubs (`hubs`, `which files are hubs`)
 - which modules are riskiest (lowest health scores; hubs if health was not computed)
 - where is Y
 - which files are orphans

@@ -14,7 +14,7 @@ RepoLens is the npm package `@chappibunny/repolens` (Node.js 18+). It is a CLI, 
 ## CLI
 
 - [demo](https://github.com/CHAPIBUNNY/repolens/blob/main/docs/INSTALLATION.md): `npx @chappibunny/repolens demo` writes local docs with no API keys
-- [publish](https://github.com/CHAPIBUNNY/repolens/blob/main/docs/INSTALLATION.md): `npx @chappibunny/repolens publish` scans and publishes
+- [publish](https://github.com/CHAPIBUNNY/repolens/blob/main/docs/INSTALLATION.md): `npx @chappibunny/repolens publish` scans and publishes. Opt-in Slack notifications use `SLACK_WEBHOOK_URL` (never logged) for publish, architecture drift, and new cycles
 - [badge](https://github.com/CHAPIBUNNY/repolens/blob/main/README.md): `npx @chappibunny/repolens badge` prints shields.io code-health JSON, SVG, or markdown
 - [comment](https://github.com/CHAPIBUNNY/repolens/blob/main/README.md): `npx @chappibunny/repolens comment --base <ref> --head <ref>` prints an architecture diff. It does not call a model unless `--ai` or `REPOLENS_COMMENT_AI=true` is set with AI enabled
 - [ask](https://github.com/CHAPIBUNNY/repolens/blob/main/docs/ASK.md): `npx @chappibunny/repolens ask "<question>"` answers from the dependency graph with file and edge citations. Deterministic by default. `--json` prints `{question, answer, citations, mode}`

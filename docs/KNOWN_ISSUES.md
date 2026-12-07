@@ -3,7 +3,7 @@
 This document tracks known issues, limitations, and edge cases in RepoLens. We're committed to transparency about what works, what doesn't, and what we're working on.
 
 **Last Updated:** November 2026  
-**Version:** 1.18.1
+**Version:** 1.19.0
 
 ## Go doc comments read as `package main` (fixed in 1.18.0)
 
@@ -69,7 +69,7 @@ A gap test of 1.16.4 on litestar-org/litestar (6aa278b) reported 45 import cycle
 
 The fix treats a Python import inside a function or method as deferred and an import under `if TYPE_CHECKING:` as type-only, lists those cycles separately (Low, not counted, same as TypeScript type-only cycles in 1.16.4), resolves `from pkg import submodule` to the submodule when it exists, and matches test/spec labels on path segments and test file names only. litestar now reports 4 circular dependencies (all Medium), 36 type-only cycles, and 12 deferred cycles, with 2,334 import edges (was 2,368).
 
-Limits: a module-level `import` or `from` still counts even when it sits under a plain `if` / `try` (version checks, optional extras). Imports in a class body run at class definition time and stay runtime edges. `from pkg import *` still points at the package. A deferred import of an external package is still listed as a dependency, because it runs when the function runs.
+Limits: a module-level `import` or `from` still counts even when it sits under a plain `if` / `try` (version checks, optional extras). `if __name__ == "__main__":` is the exception as of 1.19.0: those imports run only when the file is executed as a script, so they are deferred and do not count as load-time cycles. Imports in a class body run at class definition time and stay runtime edges. `from pkg import *` still points at the package. A deferred import of an external package is still listed as a dependency, because it runs when the function runs.
 
 ## Cycles through imports TypeScript removes (fixed in 1.16.4)
 
@@ -415,9 +415,9 @@ A shallow checkout (`fetch-depth: 1`) does not contain the base commit. The comm
 ### Future
 - [x] Java and C# import graphs and code health (1.17.0); Java package modules (1.17.1)
 - [ ] Java and C# framework detection (Spring Boot, ASP.NET) and Kotlin
-- [ ] Grounded AI explanations and Q&A (layered on the always-published map)
+- [x] Grounded AI explanations and Q&A (1.18.0; VS Code hover text ships in CHAPIBUNNY/repolens-vscode)
+- [x] Slack notifications (1.19.0)
 - [ ] Cross-repository architecture analysis
-- [ ] Slack notifications
 - [ ] Custom webhook support
 
 ---

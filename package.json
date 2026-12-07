@@ -1,6 +1,6 @@
 {
   "name": "@chappibunny/repolens",
-  "version": "1.18.1",
+  "version": "1.19.0",
   "mcpName": "io.github.CHAPIBUNNY/repolens",
   "description": "AI-assisted documentation intelligence system for technical and non-technical audiences",
   "license": "MIT",
@@ -43,6 +43,7 @@
     "metrics",
     "team-collaboration",
     "discord",
+    "slack",
     "obsidian",
     "ai-documentation",
     "mcp",
@@ -89,21 +90,23 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "dotenv": "^18.0.9",
+    "dotenv": "^18.0.10",
     "fast-glob": "^3.3.3",
-    "js-yaml": "^5.5.0",
+    "js-yaml": "^5.5.1",
     "zod": "4.6.7"
   },
   "optionalDependencies": {
-    "@sentry/node": "^11.20.0"
+    "@sentry/node": "^11.23.0"
   },
   "devDependencies": {
-    "tinyexec": "^1.4.0",
+    "tinyexec": "^1.5.1",
     "vitest": "^5.1.2"
   },
   "overrides": {
     "yauzl": ">=3.2.1",
     "brace-expansion": ">=5.0.6",
-    "@opentelemetry/core": ">=2.8.0"
+    "@opentelemetry/core": ">=2.8.0",
+    "minimatch": ">=11.0.10",
+    "cross-spawn": ">=7.1.2 <8"
   }
 }

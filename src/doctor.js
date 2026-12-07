@@ -6,6 +6,7 @@ import { listMatchedFiles } from "./core/scan.js";
 import { detectConfigTypos } from "./core/config-schema.js";
 import { info } from "./utils/logger.js";
 import { forceCheckForUpdates } from "./utils/update-check.js";
+import { validateSlackWebhookUrl } from "./integrations/slack.js";
 
 const DETECTABLE_ROOTS = [
   "app",
@@ -259,6 +260,18 @@ export async function runDoctor(targetDir = process.cwd()) {
         ok(`${check.key} is set (${check.publisher})`);
       } else {
         warn(`${check.key} is not set — required for ${check.publisher} publishing`);
+      }
+    }
+
+    if (cfg.slack || process.env.SLACK_WEBHOOK_URL) {
+      if (cfg.slack?.enabled === false) {
+        ok("Slack notifications disabled (slack.enabled: false)");
+      } else if (!process.env.SLACK_WEBHOOK_URL) {
+        warn("SLACK_WEBHOOK_URL is not set — Slack notifications stay off");
+      } else if (!validateSlackWebhookUrl(process.env.SLACK_WEBHOOK_URL).ok) {
+        warn("SLACK_WEBHOOK_URL is not a valid https Slack incoming webhook. The value was not printed.");
+      } else {
+        ok("SLACK_WEBHOOK_URL is set (Slack incoming webhook)");
       }
     }
 

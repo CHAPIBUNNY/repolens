@@ -111,6 +111,12 @@ Without --strict, a publisher with missing credentials is skipped.
 A scan that matches 0 files exits 2 and does not write empty docs.
 \`publish\` does not accept --dry-run.
 
+Slack notifications are opt-in. Set SLACK_WEBHOOK_URL to an https incoming
+webhook (hooks.slack.com/services/...). The URL is never printed. In
+.repolens.yml, slack.notifyOn is always, significant, or never, and
+slack.events chooses publish, drift, and cycles. Discord still uses
+DISCORD_WEBHOOK_URL. Nothing is sent when the variable is unset.
+
 ${EXIT_CODES}
 
 Examples:
@@ -320,7 +326,8 @@ Options:
 
 The default answer is deterministic and works offline. It matches
 questions such as "what depends on X", "what does X import", "why is X
-a hub", "cycles involving X", "which modules are riskiest", and
+a hub", "what are the hubs", "cycles involving X", "what cycles are there",
+"which modules are riskiest", and
 "where is Y". Each claim cites a file and, when it is an import, an
 edge. A question the graph cannot answer is declined. It is not invented.
 

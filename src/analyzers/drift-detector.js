@@ -222,5 +222,7 @@ export function detectDrift(baseline, current) {
     baselineTimestamp: baseline.timestamp,
     drifts,
     summary,
+    baselineCycleCount: baseCycles,
+    cycleCount: currCycles,
   };
 }

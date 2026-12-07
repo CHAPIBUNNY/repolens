@@ -73,6 +73,29 @@ def load(): from pkg import Late
     expect(imports.find((item) => item.name === "Hint")).toMatchObject({ typeOnly: true, deferred: false });
     expect(imports.find((item) => item.name === "Late")).toMatchObject({ typeOnly: false, deferred: true });
   });
+
+  it("marks imports under if __name__ == '__main__' as deferred", () => {
+    const source = `
+from pkg import runtime
+
+if __name__ == "__main__":
+    from pkg.cli import main
+
+if "__main__" == __name__:
+    import pkg.alt
+
+if __name__ == "__main__": from pkg import one_line
+
+if __name__ != "__main__":
+    from pkg import still_runtime
+`;
+    const imports = extractPythonImports(source);
+    expect(imports.find((item) => item.name === "runtime")).toMatchObject({ deferred: false });
+    expect(imports.find((item) => item.module === "pkg.cli" || item.name === "main")).toMatchObject({ deferred: true, typeOnly: false });
+    expect(imports.find((item) => item.module === "pkg.alt")).toMatchObject({ deferred: true });
+    expect(imports.find((item) => item.name === "one_line")).toMatchObject({ deferred: true });
+    expect(imports.find((item) => item.name === "still_runtime")).toMatchObject({ deferred: false });
+  });
 });
 
 describe("from pkg import submodule resolution", () => {
@@ -193,6 +216,24 @@ describe("deferred and TYPE_CHECKING cycles", () => {
     expect(result.edges).toEqual([{ from: "pkg/a.py", to: "pkg/b.py" }]);
     expect(result.cycles).toEqual([]);
     expect(result.deferredReports.length).toBe(1);
+  });
+
+  it("does not count a cycle that closes only inside if __name__ == '__main__'", async () => {
+    await write("pkg/__init__.py", "");
+    await write("pkg/color.py", "from pkg import palette\n");
+    await write("pkg/palette.py", "class Palette:\n    pass\n\nif __name__ == \"__main__\":\n    from pkg.color import Color\n");
+    const result = await analyzeDependencyGraph([
+      "pkg/__init__.py",
+      "pkg/color.py",
+      "pkg/palette.py",
+    ], tempDir);
+    expect(result.edges).toEqual([{ from: "pkg/color.py", to: "pkg/palette.py" }]);
+    expect(result.cycles).toEqual([]);
+    expect(result.deferredEdges).toEqual([
+      { from: "pkg/palette.py", to: "pkg/color.py", reason: "deferred" },
+    ]);
+    expect(result.stats.cycles).toBe(0);
+    expect(result.stats.deferredCycles).toBe(1);
   });
 });
 

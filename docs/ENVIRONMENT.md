@@ -24,6 +24,16 @@
 |----------|----------|-------------|
 | `DISCORD_WEBHOOK_URL` | No | Discord webhook URL for team notifications |
 
+## Slack Notifications
+
+Opt-in. Nothing is sent until this variable is set. RepoLens never prints the value, and error text that contains it is redacted.
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `SLACK_WEBHOOK_URL` | No | Slack incoming webhook, `https://hooks.slack.com/services/...` |
+
+`slack` in `.repolens.yml` chooses the policy. `events` may list `publish`, `drift`, and `cycles`. See [CONFIGURATION.md](CONFIGURATION.md).
+
 ## Obsidian Publisher
 
 Obsidian publishing does not use environment variables. Set `obsidian.vault` and an optional `obsidian.folder` in `.repolens.yml`. RepoLens only writes files inside that vault.

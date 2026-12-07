@@ -14,6 +14,7 @@ import {
   buildDocUpdateNotification,
   shouldNotify,
 } from "../integrations/discord.js";
+import { notifySlackOnPublish, redactSlackError } from "../integrations/slack.js";
 import path from "node:path";
 
 function hasNotionSecrets() {
@@ -53,7 +54,7 @@ export function missingPublisherCredentials(cfg) {
   return missing;
 }
 
-export async function publishDocs(cfg, renderedPages, scanResult, pluginManager = null) {
+export async function publishDocs(cfg, renderedPages, scanResult, pluginManager = null, analysis = null) {
   const publishers = cfg.publishers || ["markdown", "notion"];
   const currentBranch = getCurrentBranch();
   const publishedTo = [];
@@ -198,6 +199,9 @@ export async function publishDocs(cfg, renderedPages, scanResult, pluginManager 
     const historyPath = path.join(docsPath, "metrics-history.json");
     
     const metrics = await collectMetrics(scanResult, renderedPages, docsPath, historyPath);
+    const changePercent = metrics.history.length >= 2
+      ? Math.abs(metrics.history[metrics.history.length - 1].coverage - metrics.history[metrics.history.length - 2].coverage)
+      : undefined;
     
     // Send Discord notification if configured
       const webhookUrl = process.env.DISCORD_WEBHOOK_URL;
@@ -211,11 +215,6 @@ export async function publishDocs(cfg, renderedPages, scanResult, pluginManager 
       const branchAllowed = allowedBranches.some((pattern) => branchMatches(pattern, currentBranch));
       
       if (webhookUrl && discordEnabled && branchAllowed) {
-        // Calculate change percent (if we have history)
-        const changePercent = metrics.history.length >= 2
-          ? Math.abs(metrics.history[metrics.history.length - 1].coverage - metrics.history[metrics.history.length - 2].coverage)
-          : undefined;
-        
         if (shouldNotify(changePercent, notifyOn, significantThreshold)) {
         const notification = buildDocUpdateNotification({
           branch: currentBranch,
@@ -236,8 +235,27 @@ export async function publishDocs(cfg, renderedPages, scanResult, pluginManager 
     } else if (!webhookUrl && discordConfig.enabled !== false) {
       info("Discord webhook not configured. Set DISCORD_WEBHOOK_URL environment variable to enable notifications.");
     }
+
+    const drift = analysis?.drift || null;
+    await notifySlackOnPublish(cfg, {
+      branch: currentBranch,
+      commitSha: process.env.GITHUB_SHA || process.env.CI_COMMIT_SHA,
+      commitMessage: process.env.GITHUB_EVENT_NAME === "push"
+        ? process.env.GITHUB_EVENT_HEAD_COMMIT_MESSAGE
+        : undefined,
+      filesScanned: scanResult.filesCount,
+      modulesDetected: scanResult.modules?.length || 0,
+      coverage: metrics.coverage.overall,
+      notionUrl,
+      changePercent,
+      drift,
+      baselineCycleCount: drift?.hasBaseline ? drift.baselineCycleCount : undefined,
+      cycleCount: drift?.hasBaseline ? drift.cycleCount : undefined,
+      cycles: analysis?.cycles,
+    });
   } catch (err) {
-    warn(`Failed to send notifications: ${err.message}`);
+    const safe = redactSlackError(redactSlackError(err.message, process.env.SLACK_WEBHOOK_URL), process.env.DISCORD_WEBHOOK_URL);
+    warn(`Failed to send notifications: ${safe}`);
     // Don't fail the whole publish if notifications fail
   }
   

@@ -31,7 +31,7 @@ RepoLens is the npm package \`@chappibunny/repolens\` (Node.js 18+). It is a CLI
 ## CLI
 
 - [demo](${REPO_URL}/blob/main/docs/INSTALLATION.md): \`npx @chappibunny/repolens demo\` writes local docs with no API keys
-- [publish](${REPO_URL}/blob/main/docs/INSTALLATION.md): \`npx @chappibunny/repolens publish\` scans and publishes
+- [publish](${REPO_URL}/blob/main/docs/INSTALLATION.md): \`npx @chappibunny/repolens publish\` scans and publishes. Opt-in Slack notifications use \`SLACK_WEBHOOK_URL\` (never logged) for publish, architecture drift, and new cycles
 - [badge](${REPO_URL}/blob/main/README.md): \`npx @chappibunny/repolens badge\` prints shields.io code-health JSON, SVG, or markdown
 - [comment](${REPO_URL}/blob/main/README.md): \`npx @chappibunny/repolens comment --base <ref> --head <ref>\` prints an architecture diff. It does not call a model unless \`--ai\` or \`REPOLENS_COMMENT_AI=true\` is set with AI enabled
 - [ask](${REPO_URL}/blob/main/docs/ASK.md): \`npx @chappibunny/repolens ask "<question>"\` answers from the dependency graph with file and edge citations. Deterministic by default. \`--json\` prints \`{question, answer, citations, mode}\`
@@ -93,7 +93,7 @@ Agent-oriented install steps, including the Cline MCP snippet, are in llms-insta
 - \`repolens init\` scaffolds config. \`repolens init --quick\` writes language-aware globs and Markdown only.
 - \`repolens doctor\` validates config and fails when the scan matches nothing.
 - \`repolens demo\` generates local docs without API keys.
-- \`repolens publish\` scans, renders, and publishes. \`--strict\` exits 2 when publisher credentials are missing.
+- \`repolens publish\` scans, renders, and publishes. \`--strict\` exits 2 when publisher credentials are missing. Opt-in Slack incoming-webhook notifications use \`SLACK_WEBHOOK_URL\` (never logged) on publish, architecture drift, and new cycles. \`slack.events\` in \`.repolens.yml\` chooses which of those to send.
 - \`repolens watch\` regenerates docs on change and exits 2 when nothing matches.
 - \`repolens badge\` prints a shields.io endpoint JSON document for the code-health score (0–100). \`--format svg\` prints a square SVG. \`--format markdown --url https://host/repolens-badge.json\` prints a README snippet. \`--format all --out repolens-badge.json\` writes JSON and SVG. Exit 2 when no JavaScript, TypeScript, Python, Go, Java, or C# files were scored. The score is not reported as 100 when zero files match.
 - \`repolens comment --base <ref> --head <ref>\` compares those commits. It prints markdown locally. In GitHub Actions, with \`GITHUB_TOKEN\`, \`GITHUB_REPOSITORY\`, and a pull_request event, it creates or updates one comment. The body does not call a model unless \`--ai\` or \`REPOLENS_COMMENT_AI=true\` is set, \`REPOLENS_AI_ENABLED=true\`, and a provider key is configured. Those extra lines cite only edges in the diff. \`repolens badge\` never calls a model.

@@ -15,7 +15,7 @@
 RepoLens is an AI-assisted documentation intelligence system that generates architecture documentation for both technical and non-technical audiences. It analyzes codebases, infers business context and data flows, and creates audience-aware documentation using optional AI enhancement. It operates autonomously via GitHub Actions and can be triggered locally.
 
 **npm Package:** `@chappibunny/repolens`  
-**Version:** 1.18.1  
+**Version:** 1.19.0  
 **Status:** Production-ready, stable (v1.0+ with semver guarantees)  
 **License:** MIT  
 **Repository:** https://github.com/CHAPIBUNNY/repolens  
@@ -85,6 +85,7 @@ src/
     comment.js            # PR comment management
   integrations/
     discord.js            # Discord webhook notifications (rich embeds)
+    slack.js              # Slack incoming webhooks (publish, drift, new cycles)
   publishers/
     index.js              # Publisher orchestration + branch filtering
     markdown.js           # Markdown file generation
@@ -218,6 +219,7 @@ scripts/                  # Helper scripts
 - **Markdown**: Snake_case files in `.repolens/` (`executive_summary.md`, `architecture_diff.md` for `arch_diff`). Also runs when `notion` is not in `publishers`. Generated Markdown includes the Docs by RepoLens badge unless `branding` is `false` or `branding.badge` is `false`
 - **Obsidian**: Local vault folder only. YAML frontmatter, wikilinks, index note `RepoLens.md`, idempotent writes, path containment. No credentials and no network. Wikilink scan is linear: label ≤500 chars with no brackets or newlines, target ≤2048 chars with no parentheses or whitespace
 - **Discord**: Rich embed notifications via webhooks (publish metrics, coverage stats)
+- **Slack**: Opt-in incoming webhook (`SLACK_WEBHOOK_URL`, never logged) for publish, architecture drift, and new cycles
 - **Numbered set**: `publish` always writes `00-executive-summary.md` … `16-code-health.md` via `writeDocumentSet`, separate from the Markdown publisher's names
 
 ### Business Domain Inference
@@ -342,7 +344,7 @@ scripts/                  # Helper scripts
    - **Markdown**: Snake_case files in `.repolens/` (also when `notion` is not listed)
    - **Obsidian**: Notes inside `obsidian.vault` / `obsidian.folder` when `obsidian` is listed
    - **Numbered files**: `00-` … `16-` in `documentation.output_dir` (default `.repolens/`) on every publish
-4. **Notify**: Send Discord webhook with publish metrics
+4. **Notify**: Discord webhook, and Slack when `SLACK_WEBHOOK_URL` is set (publish, drift, new cycles)
 5. **Deliver**: Optionally post PR comments with diffs
 
 ## CI/CD Workflows
@@ -352,7 +354,7 @@ scripts/                  # Helper scripts
 - **Jobs**: `security`, `test` (Node 22), then `publish` (`needs` both). The publish job uses `contents: write` because wiki pushes use that token
 - **Install**: `npm ci` against the committed lockfile
 - **Run**: `node bin/repolens.js publish` (this repository's own workflow uses local code)
-- **Env**: Notion, Confluence, Discord, and AI secrets from GitHub Actions secrets
+- **Env**: Notion, Confluence, Discord, Slack, and AI secrets from GitHub Actions secrets
 
 ### Tests (`.github/workflows/test.yml`)
 - **Trigger**: Pull requests, and pushes to every branch. `repolens.yml` also runs the suite on `main` before publish
@@ -477,6 +479,9 @@ initTelemetry(); // Only activates if REPOLENS_TELEMETRY_ENABLED=true
 
 ### Discord (optional)
 - `DISCORD_WEBHOOK_URL` - Webhook URL for notifications
+
+### Slack (optional, opt-in)
+- `SLACK_WEBHOOK_URL` - Incoming webhook (`https://hooks.slack.com/services/...`). Never log this value. `slack.events` in `.repolens.yml` selects `publish`, `drift`, and `cycles`
 
 ### GitHub Wiki (optional)
 - `GITHUB_TOKEN` - Personal access token or Actions token (requires repo scope)
