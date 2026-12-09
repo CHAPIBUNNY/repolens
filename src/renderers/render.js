@@ -114,7 +114,9 @@ export function renderSystemOverview(cfg, scan, depGraph = null) {
 
 function catalogDescription(module, depRole, evidence = {}) {
   if (module?.docsSite) return "Documentation website (not the product)";
-  if (module?.goPackage && module.flat) {
+  // Root Go packages, every package in a Go library, and any `package main`
+  // command. Nested packages in an application keep keyword labels.
+  if (module?.goPackage && (module.flat || module.goLibrary || module.goMain)) {
     const base = module.goMain ? "Go command (package main)" : "Go library package";
     const role = depRole && depRole !== base ? depRole : "";
     return role ? `${base} · ${role}` : base;

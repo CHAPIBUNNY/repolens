@@ -283,10 +283,12 @@ export function groupModulesByDomain(modules, customHints = [], depGraph = null)
     // in dorny/test-reporter is not an "Analytics & Reporting" domain.
     // Files at the repository root are keyed by the project name (`test-reporter`); the
     // name is not a domain keyword.
-    const inference = module.flat && module.goPackage
+    const inference = module.goPackage && (module.flat || module.goLibrary || module.goMain)
       ? (module.goMain
         ? { domain: "CLI & Commands", description: "Go command (package main)", confidence: "go_package", matchedKeyword: null }
-        : { domain: "Core Source", description: "The Go module's root package, which other code imports", confidence: "go_package", matchedKeyword: null })
+        : { domain: "Core Source", description: module.flat
+          ? "The Go module's root package, which other code imports"
+          : "A Go library package other code imports", confidence: "go_package", matchedKeyword: null })
       : module.flat
       ? { ...inferDomain("", customHints), description: "Files at the repository root" }
       : module.fixture

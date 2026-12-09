@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { loadConfig } from "../core/config.js";
+import { detectRepoLanguages } from "../core/languages.js";
 import { detectProjectName } from "../utils/project-name.js";
 import { scanRepo } from "../core/scan.js";
 import { getGitDiff, isSafeGitRef } from "../core/diff.js";
@@ -42,13 +43,16 @@ function projectRootFromArgs(args) {
   return resolveInsideWorkspace(workspace, args?.root, "root");
 }
 
-function defaultConfig(root) {
+async function defaultConfig(root) {
+  // Same detection as `repolens demo` and `repolens ask`. A fixed root list
+  // lumped click's `tests/` into one module while demo split it.
+  const detected = await detectRepoLanguages(root);
   return {
     configVersion: 1,
     project: { name: detectProjectName(root, "repository") },
     publishers: ["markdown"],
     scan: {
-      include: ["**/*.{js,ts,jsx,tsx,mjs,cjs,py,go,rs,java,rb,php,cs,swift,kt}"],
+      include: detected.include,
       ignore: [
         "**/node_modules/**",
         "**/dist/**",
@@ -57,9 +61,10 @@ function defaultConfig(root) {
         "**/vendor/**",
         "**/target/**",
         "**/__pycache__/**",
+        "**/.venv/**",
       ],
     },
-    module_roots: ["src", "lib", "app", "packages"],
+    module_roots: detected.moduleRoots,
     outputs: {
       pages: [
         { key: "system_overview", title: "System Overview" },
@@ -84,7 +89,7 @@ async function prepareConfig(root, { deterministic = true, outputDir } = {}) {
     cfg = await loadConfig(configPath);
   } catch (error) {
     if (error && error.code === "ENOENT") {
-      cfg = defaultConfig(root);
+      cfg = await defaultConfig(root);
     } else {
       throw error;
     }

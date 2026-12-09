@@ -74,6 +74,7 @@ export function computeModuleLevelMetrics(depGraph, modules) {
 
   const importedFrom = new Map(); // module -> Set of modules it imports
   const importersOf = new Map();  // module -> Set of modules importing it
+  const productImportersOf = new Map(); // same, excluding test modules
   const fileCounts = new Map();
   const internalEdges = new Map(); // module -> imports between its own files
   for (const node of depGraph.nodes) {
@@ -91,6 +92,10 @@ export function computeModuleLevelMetrics(depGraph, modules) {
       if (!importersOf.has(to)) importersOf.set(to, new Set());
       importedFrom.get(from).add(to);
       importersOf.get(to).add(from);
+      if (!isTestPath(from)) {
+        if (!productImportersOf.has(to)) productImportersOf.set(to, new Set());
+        productImportersOf.get(to).add(from);
+      }
     }
   }
 
@@ -99,15 +104,24 @@ export function computeModuleLevelMetrics(depGraph, modules) {
   for (const mod of modules) {
     if (!fileCounts.has(mod.key)) continue;
     const fanIn = importersOf.get(mod.key)?.size || 0;
+    const productFanIn = productImportersOf.get(mod.key)?.size || 0;
+    const testFanIn = Math.max(0, fanIn - productFanIn);
     const fanOut = importedFrom.get(mod.key)?.size || 0;
+    // A library imported only by its own tests is not shared infrastructure.
+    // Test modules still count every importer, including other tests.
+    const countedFanIn = isTestPath(mod.key) ? fanIn : productFanIn;
+    const testOnly = !isTestPath(mod.key) && productFanIn === 0 && testFanIn > 0 && fanOut === 0;
     moduleLevelMap.set(mod.key, {
       fanIn,
+      productFanIn,
+      testFanIn,
       fanOut,
       internalEdges: internalEdges.get(mod.key) || 0,
-      isHub: fanIn >= hubThreshold,
-      isOrphan: fanIn === 0 && fanOut === 0,
-      isLeaf: fanOut === 0 && fanIn > 0,
-      isOrchestrator: fanOut >= 5 && fanIn < fanOut,
+      isHub: countedFanIn >= hubThreshold,
+      isOrphan: !testOnly && countedFanIn === 0 && fanOut === 0,
+      isLeaf: fanOut === 0 && countedFanIn > 0,
+      isOrchestrator: fanOut >= 5 && countedFanIn < fanOut,
+      testOnly,
     });
   }
 
@@ -196,7 +210,7 @@ export function buildAIContext(scanResult, config, depGraph = null) {
       fileCount: m.fileCount,
       docsSite: Boolean(m.docsSite),
       type: m.fixture ? "test"
-        : (m.goPackage && m.flat ? (m.goMain ? "cli" : "library") : inferModuleType(m.flat ? "" : m.key, moduleEvidence(m.key, depGraph))),
+        : (m.goPackage && (m.flat || m.goLibrary || m.goMain) ? (m.goMain ? "cli" : "library") : inferModuleType(m.flat ? "" : m.key, moduleEvidence(m.key, depGraph))),
       depRole: describeModuleRole(m, moduleMetrics),
     }));
   
@@ -226,6 +240,8 @@ export function buildAIContext(scanResult, config, depGraph = null) {
   // Identify key architectural patterns (verified against dep graph when available)
   const patterns = inferArchitecturalPatterns(modules, depGraph, metadata?.projectKind, {
     lsp: metadata?.lsp || null,
+    frameworks: metadata?.frameworks || [],
+    languages: metadata?.languages ? [...metadata.languages] : [],
   });
   
   // Build compact context object
@@ -319,13 +335,31 @@ const isTestEvidence = isTestPath;
 
 const API_DIRECTORY_SEGMENTS = new Set([
   "api", "apis", "route", "routes", "router", "routers",
-  "endpoint", "endpoints", "controller", "controllers", "handler", "handlers",
+  "endpoint", "endpoints",
+]);
+// GUI and CLI code uses these names without exposing HTTP. They count only
+// when the project is a web stack (lazygit's `pkg/gui/controllers` is not an API).
+const HANDLER_DIRECTORY_SEGMENTS = new Set([
+  "controller", "controllers", "handler", "handlers",
 ]);
 
-function hasApiDirectory(modulePath) {
+function projectLooksWeb(signals = {}) {
+  const frameworks = signals.frameworks || [];
+  if (frameworks.some((name) => /next|express|hono|fastify|koa|nest|gin|echo|fiber|asp\.net|spring|actix/i.test(String(name)))) {
+    return true;
+  }
+  const languages = (signals.languages || []).map((name) => String(name).toLowerCase());
+  return languages.some((name) => name === "javascript" || name === "typescript" || name === "node.js");
+}
+
+function hasApiDirectory(modulePath, includeHandlers) {
   return directoryPath(modulePath)
     .split("/")
-    .some((segment) => API_DIRECTORY_SEGMENTS.has(segment.toLowerCase()));
+    .some((segment) => {
+      const name = segment.toLowerCase();
+      if (API_DIRECTORY_SEGMENTS.has(name)) return true;
+      return includeHandlers && HANDLER_DIRECTORY_SEGMENTS.has(name);
+    });
 }
 
 function directoryPath(modulePath) {
@@ -367,7 +401,6 @@ function inferArchitecturalPatterns(modules, depGraph = null, projectKind = null
     }
     return found;
   };
-  const hasApiRouteEvidence = () => production.some((module) => hasApiDirectory(module.key));
   const cite = (label, keywords, extra = "", source = production) => {
     const found = matchingKeys(keywords, source);
     if (found.length === 0 && !extra) return;
@@ -403,17 +436,21 @@ function inferArchitecturalPatterns(modules, depGraph = null, projectKind = null
   };
   
   // Web framework patterns. Each line names the modules (or imports) that triggered it.
-  if (has("app/")) cite("Next.js App Router", ["app/"]);
-  if (has("pages/")) cite("Next.js Pages Router", ["pages/"]);
+  // A directory named `app` is not the Next.js App Router unless Next.js is detected.
+  const isNext = (signals.frameworks || []).some((name) => /next/i.test(String(name)));
+  if (isNext && has("app/")) cite("Next.js App Router", ["app/"]);
+  if (isNext && has("pages/")) cite("Next.js Pages Router", ["pages/"]);
   if (has("component") && has("lib")) cite("Layered component architecture", ["component", "lib"]);
   if (has("hook") && importsReact) cite("React hooks pattern", ["hook"], "imports react");
   if (has("store") || has("state") || has("redux") || has("zustand")) {
     cite("Centralized state management", ["store", "state", "redux", "zustand"]);
   }
 
+  const includeHandlers = projectLooksWeb(signals);
+  const hasApiRouteEvidence = () => production.some((module) => hasApiDirectory(module.key, includeHandlers));
   if (hasApiRouteEvidence()) {
     const found = production
-      .filter((module) => hasApiDirectory(module.key))
+      .filter((module) => hasApiDirectory(module.key, includeHandlers))
       .map((module) => module.key);
     const sample = found.slice(0, 3).map((key) => `\`${key}\``).join(", ");
     const more = found.length > 3 ? ` (+${found.length - 3} more)` : "";
@@ -518,16 +555,18 @@ export function describeModuleRole(module, moduleMetrics) {
 function describeModuleDepRole(moduleKey, moduleMetrics) {
   const m = moduleMetrics.get(moduleKey);
   if (!m) return null;
+  if (m.testOnly) return null;
 
+  const inbound = isTestPath(moduleKey || "") ? m.fanIn : (m.productFanIn ?? m.fanIn);
   // A module whose files import each other but nothing in other modules is
   // self-contained, not isolated: a Maven module or app folder with 5,000 internal edges.
   if (m.isOrphan && m.internalEdges > 0) return `Self-contained (${m.internalEdges} import${m.internalEdges === 1 ? "" : "s"} between its own files, none across modules)`;
   if (m.isOrphan) return "Isolated (no imports or importers)";
-  if (m.isHub && m.fanIn >= 15) return `Critical shared infrastructure (imported by ${m.fanIn} modules)`;
-  if (m.isHub) return `Shared infrastructure (imported by ${m.fanIn} modules)`;
+  if (m.isHub && inbound >= 15) return `Critical shared infrastructure (imported by ${inbound} modules)`;
+  if (m.isHub) return `Shared infrastructure (imported by ${inbound} modules)`;
   if (m.isOrchestrator) return `Orchestrator (coordinates ${m.fanOut} modules)`;
-  if (m.isLeaf) return `Leaf module (consumed only, ${m.fanIn} importer${m.fanIn === 1 ? "" : "s"})`;
-  if (m.fanIn > 0 && m.fanOut > 0) return `Connector (${m.fanIn} in, ${m.fanOut} out)`;
+  if (m.isLeaf) return `Leaf module (consumed only, ${inbound} importer${inbound === 1 ? "" : "s"})`;
+  if (inbound > 0 && m.fanOut > 0) return `Connector (${inbound} in, ${m.fanOut} out)`;
   return null;
 }
 
@@ -554,7 +593,7 @@ export function buildModuleContext(modules, config, depGraph = null) {
       key: module.key,
       fileCount: module.fileCount,
       type: module.fixture ? "test"
-        : (module.goPackage && module.flat ? (module.goMain ? "cli" : "library") : inferModuleType(module.flat ? "" : module.key, moduleEvidence(module.key, depGraph))),
+        : (module.goPackage && (module.flat || module.goLibrary || module.goMain) ? (module.goMain ? "cli" : "library") : inferModuleType(module.flat ? "" : module.key, moduleEvidence(module.key, depGraph))),
       depRole: describeModuleRole(module, moduleMetrics),
       domain: domain?.name || "Other",
       domainDescription: domain?.description || "Uncategorized"

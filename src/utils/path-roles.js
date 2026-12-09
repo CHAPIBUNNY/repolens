@@ -65,7 +65,8 @@ export function isTestPath(filePath) {
   if (base.endsWith(".snap") || base.includes(".snap.")) return true;
   if (/^(test_|spec_)/.test(base)) return true;
   if (/(_test|_spec)\.[a-z0-9]+$/.test(base)) return true;
-  if (/\.(test|spec)\.[a-z0-9]+$/.test(base)) return true;
+  // `index.test.ts` and TypeScript type tests `index.test-d.ts`.
+  if (/\.(test|spec)(-d)?\.[a-z0-9]+$/.test(base)) return true;
   return false;
 }
 

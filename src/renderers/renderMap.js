@@ -99,6 +99,14 @@ function buildModuleGraph(modules, depGraph) {
  * while module keys may include extensions (e.g. "src/core/config.js").
  * We try both direct match and extension-stripped match.
  */
+// Module keys are directories (`src/MediatR.Contracts`). Stripping any dot suffix
+// treats `.Contracts` as a file extension and assigns `src/MediatR/*.cs` to that module.
+const MODULE_KEY_SOURCE_EXT = /\.(js|jsx|ts|tsx|mjs|cjs|py|pyw|go|java|cs|rb|php|kt|kts|rs|swift|vue|svelte)$/i;
+
+function moduleKeyStem(modKey) {
+  return MODULE_KEY_SOURCE_EXT.test(modKey) ? modKey.replace(MODULE_KEY_SOURCE_EXT, "") : modKey;
+}
+
 function findModuleForFile(fileKey, modules) {
   const normalized = fileKey.replace(/\\/g, "/");
   const flat = modules.find((mod) => mod.flat) || modules.find((mod) => mod.key === "root");
@@ -106,12 +114,13 @@ function findModuleForFile(fileKey, modules) {
   for (const mod of modules) {
     const modKey = mod.key;
     if (flat && modKey === flat.key) continue;
-    // Direct match (with or without extension)
-    if (normalized === modKey || normalized === modKey.replace(/\.[^/.]+$/, "")) {
+    const stem = moduleKeyStem(modKey);
+    // Direct match (with or without a source extension on the module key)
+    if (normalized === modKey || normalized === stem) {
       return modKey;
     }
     // Prefix match: file is inside this module
-    if (normalized.startsWith(modKey + "/") || normalized.startsWith(modKey.replace(/\.[^/.]+$/, "") + "/")) {
+    if (normalized.startsWith(modKey + "/") || normalized.startsWith(stem + "/")) {
       if (!bestMatch || modKey.length > bestMatch.length) {
         bestMatch = modKey;
       }
@@ -288,16 +297,28 @@ export function renderSystemMap(scan, config, depGraph) {
   if (relationships.length > 0) {
     lines.push("---", "", "## Key Connections", "");
 
-    // Find most-depended-on modules (highest in-degree)
-    const inDegree = new Map();
-    const outDegree = new Map();
+    // weight is a file-edge count. Summing it and calling the total "modules"
+    // reported MediatR.Contracts as imported by 178 modules in a 5-module repo.
+    const inbound = new Map();
+    const outbound = new Map();
+    const addCount = (map, id, rel) => {
+      const current = map.get(id) || { modules: 0, imports: 0 };
+      current.modules += 1;
+      current.imports += rel.weight || 1;
+      map.set(id, current);
+    };
     for (const rel of relationships) {
-      inDegree.set(rel.to, (inDegree.get(rel.to) || 0) + (rel.weight || 1));
-      outDegree.set(rel.from, (outDegree.get(rel.from) || 0) + (rel.weight || 1));
+      addCount(inbound, rel.to, rel);
+      addCount(outbound, rel.from, rel);
     }
+    const countLabel = (count) => {
+      const modules = `${count.modules} module${count.modules === 1 ? "" : "s"}`;
+      const imports = `${count.imports} import${count.imports === 1 ? "" : "s"}`;
+      return count.imports === count.modules ? modules : `${modules} (${imports})`;
+    };
 
-    const topDeps = [...inDegree.entries()]
-      .sort((a, b) => b[1] - a[1])
+    const topDeps = [...inbound.entries()]
+      .sort((a, b) => b[1].imports - a[1].imports || b[1].modules - a[1].modules)
       .slice(0, 5);
 
     if (topDeps.length > 0) {
@@ -307,15 +328,14 @@ export function renderSystemMap(scan, config, depGraph) {
       for (const [nodeId, count] of topDeps) {
         const node = nodes.find(n => n.id === nodeId);
         if (node) {
-          lines.push(`| \`${node.label}\` | ${count} module${count !== 1 ? "s" : ""} |`);
+          lines.push(`| \`${node.label}\` | ${countLabel(count)} |`);
         }
       }
       lines.push("");
     }
 
-    // Find modules with highest out-degree (most dependencies)
-    const topConsumers = [...outDegree.entries()]
-      .sort((a, b) => b[1] - a[1])
+    const topConsumers = [...outbound.entries()]
+      .sort((a, b) => b[1].imports - a[1].imports || b[1].modules - a[1].modules)
       .slice(0, 5);
 
     if (topConsumers.length > 0) {
@@ -325,7 +345,7 @@ export function renderSystemMap(scan, config, depGraph) {
       for (const [nodeId, count] of topConsumers) {
         const node = nodes.find(n => n.id === nodeId);
         if (node) {
-          lines.push(`| \`${node.label}\` | ${count} module${count !== 1 ? "s" : ""} |`);
+          lines.push(`| \`${node.label}\` | ${countLabel(count)} |`);
         }
       }
       lines.push("");

@@ -6,7 +6,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { excludeDocsSiteFiles } from "../core/docs-site.js";
 import { info, warn } from "../utils/logger.js";
-import { isBuildOrExamplePath } from "../utils/path-roles.js";
+import { isBuildOrExamplePath, isTestPath } from "../utils/path-roles.js";
 
 const JS_EXTENSIONS = [".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx"];
 
@@ -228,8 +228,13 @@ export function isStaticHtmlAssignment(restOfSource) {
 // listed, but never as high severity.
 const SEVERITY_CAPPED_IDS_EXEMPT = new Set(["hardcoded-password"]);
 
+function isMockModule(filePath) {
+  const base = String(filePath || "").replace(/\\/g, "/").split("/").pop() || "";
+  return /^(mocks?|.*\.mock)\.(js|jsx|ts|tsx|mjs|cjs)$/.test(base);
+}
+
 function shouldSkipFile(filePath) {
-  return SKIP_PATTERNS.some(pattern => pattern.test(filePath));
+  return isTestPath(filePath) || SKIP_PATTERNS.some(pattern => pattern.test(filePath));
 }
 
 async function readFileSafe(filePath) {
@@ -281,6 +286,8 @@ export async function analyzeSecurityPatterns(files, repoRoot) {
       while ((match = regex.exec(stripped)) !== null) {
         // Get line number
         if (HTML_ASSIGNMENT_IDS.has(pattern.id) && isStaticHtmlAssignment(stripped.slice(match.index + match[0].length))) continue;
+        // `mocks.ts` exports fixture tokens (`dummyToken.refresh_token`). Those are not leaked secrets.
+        if (pattern.id === "hardcoded-password" && isMockModule(file)) continue;
 
         const lineNumber = stripped.slice(0, match.index).split("\n").length;
         const capped = isBuildOrExamplePath(file) && !SEVERITY_CAPPED_IDS_EXEMPT.has(pattern.id);

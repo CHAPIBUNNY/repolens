@@ -149,7 +149,7 @@ describe("scan labels a Go library whose doc comment shows package main", () => 
     expect(scan.metadata.goMainFiles).toEqual(["cmd/app/main.go"]);
     const catalog = renderModuleCatalog(scanConfig(), scan);
     expect(catalog).toContain("Go library package");
-    expect(catalog).not.toContain("Go command (package main)");
+    expect(catalog).toMatch(/`cmd\/app` \| \d+ \| Go command \(package main\)/);
 
     await write("main.go", "// package gin\npackage main\n\nfunc main() {}\n");
     const rooted = await scanRepo(scanConfig());
@@ -158,5 +158,28 @@ describe("scan labels a Go library whose doc comment shows package main", () => 
     expect(root?.goMain).toBe(true);
     const rootedCatalog = renderModuleCatalog(scanConfig(), rooted);
     expect(rootedCatalog).toContain("Go command (package main)");
+  });
+
+  it("labels nested packages in a Go library, and ignores an internal readme generator", async () => {
+    await write("go.mod", "module go.uber.org/zap\n\ngo 1.22\n");
+    await write("logger.go", "package zap\nfunc Logger() {}\n");
+    await write("zapcore/encoder.go", "package zapcore\nfunc Encoder() {}\n");
+    await write("buffer/pool.go", "package buffer\nfunc Pool() {}\n");
+    await write("internal/readme/readme.go", "// readme generates Zap's README from a template.\npackage main\nfunc main() {}\n");
+
+    const scan = await scanRepo(scanConfig());
+    expect(scan.metadata.projectKind).toBe("library");
+    expect(scan.metadata.goMainFiles).toEqual([]);
+    const catalog = renderModuleCatalog(scanConfig(), scan);
+    expect(catalog).toMatch(/`zapcore` \| 1 \| Go library package/);
+    expect(catalog).toMatch(/`buffer` \| 1 \| Go library package/);
+    expect(catalog).toMatch(/`internal\/readme` \| 1 \| Go command \(package main\)/);
+    expect(catalog).not.toContain("Application module");
+
+    const context = buildAIContext(scan, scanConfig());
+    expect(context.project.kind).toBe("library");
+    const overview = await generateSystemOverview(context, {}, scanConfig());
+    expect(overview).not.toContain("Command-line interface");
+    expect(overview).not.toContain("internal/readme/readme.go");
   });
 });

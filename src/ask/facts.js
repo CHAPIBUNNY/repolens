@@ -1,4 +1,5 @@
 import { analyzeComplexity, computeCodeHealth } from "../analyzers/complexity-analyzer.js";
+import { coverageLine } from "../analyzers/language-coverage.js";
 import { analyzeDependencyGraph } from "../analyzers/dependency-graph.js";
 import { scanRepo } from "../core/scan.js";
 
@@ -77,6 +78,7 @@ export function buildAskFacts(scan, graph, health) {
     })),
     health: healthRows,
     externalDeps: [...(graph?.externalDeps || [])],
+    coverage: graph?.coverage || null,
     moduleForFile: (file) => moduleForFile(file, modules),
   };
 }
@@ -126,5 +128,8 @@ export function factsForModel(facts) {
       module: row.module,
     })),
     externalDeps: (facts.externalDeps || []).slice(0, 40),
+    coverage: facts.coverage?.status
+      ? { status: facts.coverage.status, summary: coverageLine(facts.coverage, "import analysis") }
+      : null,
   };
 }
