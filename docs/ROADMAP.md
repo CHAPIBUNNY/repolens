@@ -2,13 +2,13 @@
 
 This document outlines the development path for RepoLens — what's shipped, what's next, and where we're headed.
 
-**Current Version:** 1.19.0  
+**Current Version:** 1.19.1  
 **npm Package:** `@chappibunny/repolens`  
 **Last Updated:** December 2026
 
 ---
 
-## What's Shipped (v0.1.0 → v1.19.0)
+## What's Shipped (v0.1.0 → v1.19.1)
 
 Everything below is live, tested, and available on npm.
 
@@ -164,6 +164,13 @@ Everything below is live, tested, and available on npm.
 - ✅ `server.json` for the MCP Registry (`io.github.CHAPIBUNNY/repolens`) and `smithery.yaml`
 - ✅ Composite GitHub Action **RepoLens Architecture Docs** (`action.yml`). Marketplace listing is a release checkbox
 - ✅ Docs by RepoLens badge on generated Markdown, on by default, `branding: false` to disable
+
+## v1.19.1: Gap-test accuracy (9 Dec 2026)
+
+- Nested Go library packages are "Go library package". A `package main` under `internal/` that is not `internal/cmd` does not make the repository a CLI
+- Interpolated route templates and `*.test-d.ts` examples are not API endpoints. Fixture tokens in `mocks.ts` are not high-severity secrets
+- Next.js App Router and controller-folder API patterns require a web stack. `repolens ask` does not claim an unsupported language has no cycles
+- The system map does not treat a dotted directory as a file extension. Test-only importers are not "Shared infrastructure". MCP without a config uses the same detection as `demo`
 
 ## v1.19.0 — Slack notifications
 
@@ -334,6 +341,14 @@ Planned in this order:
 6. [ ] Security boundary validation
 7. [ ] Interactive HTML documentation output
 8. [ ] Architecture decision records (ADR) generation
+
+The numbered list above stays in that order. These gap-test leftovers are not inserted into it:
+
+- Rust import graph (and other unsupported languages). `ask` "where is X handled" matches scanned file and module names only
+- "Application module" as the fallback label for Python and C# library packages
+- Treat a NuGet `PackageReference` whose sources live in the same repo as an internal project edge (MediatR.Contracts)
+- Do not describe a package workspace's public files, which only import third-party packages, as dead code
+- Name Cargo (and the other language package managers) in the onboarding build-tool line when that install command is already detected
 
 ---
 

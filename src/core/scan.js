@@ -8,7 +8,7 @@ import { isInsideRoot } from "../utils/safe-path.js";
 import { isDevArtifactPath, isNonProductPath, isTestPath, isToolingPath } from "../utils/path-roles.js";
 import { isDefaultDevArtifact, resolveUserScanIgnore } from "./scan-defaults.js";
 import { buildJvmModuleKeyer } from "./jvm-modules.js";
-import { goModuleDir, goPackageName, lspEvidenceIn } from "./go-modules.js";
+import { goModuleDir, goPackageName, isGoProgramEntry, lspEvidenceIn } from "./go-modules.js";
 import { replaceBracketParams } from "../utils/route-params.js";
 import { detectSetupCommands } from "../utils/setup-commands.js";
 import { detectScriptFixtureDirs, fixtureDirOf } from "../utils/fixture-dirs.js";
@@ -656,10 +656,12 @@ async function extractRepoMetadata(repoRoot, files = []) {
       if (goPackageName(text) === "main") mains.push(file);
       lsp.push(...lspEvidenceIn(file, text));
     }
-    metadata.goMainFiles = mains.sort();
+    const programMains = mains.filter(isGoProgramEntry);
+    metadata.goMainFiles = programMains.sort();
     // package.json already decided library vs CLI. Otherwise a real `package main`
-    // is a program, and a module with none is a library.
-    if (!metadata.projectKind) metadata.projectKind = mains.length > 0 ? "cli" : "library";
+    // is a program, and a module with none is a library. A maintainer tool under
+    // `internal/` (not `internal/cmd`) does not turn a library into a CLI.
+    if (!metadata.projectKind) metadata.projectKind = programMains.length > 0 ? "cli" : "library";
     metadata.lsp = lsp.length > 0 ? { evidence: [...new Set(lsp)].sort().slice(0, 4) } : null;
   } else {
     metadata.goMainFiles = [];
@@ -688,11 +690,17 @@ function lineAt(content, index) {
   return content.slice(start, end === -1 ? content.length : end);
 }
 
-/** Express route paths start with `/`. `app.get('query parser fn')` is a setting. */
-function isExpressPath(routePath) {
+/**
+ * Express route paths start with `/`. `app.get('query parser fn')` is a setting.
+ * A template literal with `${...}` is not a static path: the captured text is
+ * the source expression (`/oauth-protected-resource${rsPath === `), not a URL.
+ */
+export function isExpressPath(routePath) {
   return typeof routePath === "string"
     && routePath.length > 0
     && routePath.length <= 200
+    && !routePath.includes("${")
+    && !routePath.includes("\n")
     && (routePath.startsWith("/") || routePath === "*");
 }
 
@@ -932,7 +940,7 @@ export async function scanRepo(cfg) {
       || String(a.key).localeCompare(String(b.key)));
 
   for (const mod of modules) {
-    if (!mod.goPackage || !mod.flat) continue;
+    if (!mod.goPackage) continue;
     for (const file of filesByModule.get(mod.key) || []) {
       const text = await readFileSafe(path.join(repoRoot, file));
       if (goPackageName(text) === "main") {
@@ -1018,6 +1026,14 @@ export async function scanRepo(cfg) {
 
   // Extract repository metadata (pass files for language detection)
   const metadata = await extractRepoMetadata(repoRoot, files);
+  // Nested packages in a Go library are library packages. A `package main`
+  // command stays a command. An application keeps keyword labels
+  // ("Application module") for its non-main packages.
+  if (metadata.projectKind === "library") {
+    for (const mod of modules) {
+      if (mod.goPackage && !mod.goMain) mod.goLibrary = true;
+    }
+  }
 
   // Detect external API integrations
   const externalApis = await detectExternalApis(files, repoRoot);

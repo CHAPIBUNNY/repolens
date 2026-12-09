@@ -40,6 +40,8 @@ Deterministic questions it matches:
 
 Anything else returns a sentence that the question cannot be answered from the dependency graph, with no citations.
 
+When the import graph was not built because the product source is in an unsupported language (Rust, for example), answers about cycles, hubs, orphans, and risk say that language is not supported. They do not say the repository has no cycles or no hubs. `where is` still only matches module and file names that were scanned. A phrase such as "where is option parsing handled" is declined when no name matches. The JSON fields stay `{question, answer, citations, mode}`.
+
 ## JSON contract
 
 `repolens ask --json "<question>"` prints one JSON object on stdout. Logs stay on stderr.

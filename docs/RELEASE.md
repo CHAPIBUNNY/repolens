@@ -33,15 +33,15 @@ RepoLens uses semantic versioning:
 Listing the action is a GitHub UI step. A pull request cannot tick it, and this repository does not push the tag for you.
 
 1. Merge the release that contains the root `action.yml` (name, description, and `branding` are required).
-2. Publish `@chappibunny/repolens@1.19.0` to npm first. `action.yml` installs that exact version with `npx`. The publish step exits without publishing again when that version is already on npm.
+2. Publish `@chappibunny/repolens@1.19.1` to npm first. `action.yml` installs that exact version with `npx`. The publish step exits without publishing again when that version is already on npm.
 3. Open **Releases** → **Draft a new release** on https://github.com/CHAPIBUNNY/repolens/releases/new
-4. Choose or create the tag `v1.19.0` on the commit that contains `action.yml`.
+4. Choose or create the tag `v1.19.1` on the commit that contains `action.yml`.
 5. Tick **Publish this Action to the GitHub Marketplace**.
 6. Accept the GitHub Marketplace Developer Agreement if GitHub asks for it.
 7. Set the primary category. **Utilities** matches a documentation action. A secondary category is optional.
 8. Publish the release. The listing slug follows the action name, **RepoLens Architecture Docs**.
 
-The action is usable from `uses: CHAPIBUNNY/repolens@v1.19.0` as soon as the tag exists, including before the Marketplace review finishes.
+The action is usable from `uses: CHAPIBUNNY/repolens@v1.19.1` as soon as the tag exists, including before the Marketplace review finishes.
 
 ## MCP Registry
 
@@ -53,7 +53,7 @@ The job first checks whether that `server.json` name and version are already on 
 
 ```bash
 curl -sS -o /tmp/mcp-server.json -w '%{http_code}' \
-  "https://registry.modelcontextprotocol.io/v0.1/servers/io.github.CHAPIBUNNY%2Frepolens/versions/1.19.0"
+  "https://registry.modelcontextprotocol.io/v0.1/servers/io.github.CHAPIBUNNY%2Frepolens/versions/1.19.1"
 ```
 
 HTTP 200 with a matching `server.name` and `server.version` means the version is already published. The job logs that it was skipped as already published and succeeds without installing `mcp-publisher`, without GitHub OIDC login, and without calling `mcp-publisher publish`. The skip is that positive lookup, not a catch-all for HTTP 400. If the version is missing (HTTP 404), the job waits until the npm package is visible, then logs in with `mcp-publisher login github-oidc` and publishes. A real publish failure still fails the job.
@@ -62,7 +62,7 @@ HTTP 200 with a matching `server.name` and `server.version` means the version is
 
 Use this only if the workflow cannot run. The npm package has to exist first, and its `mcpName` must equal `server.json` `name`.
 
-1. Publish `@chappibunny/repolens@1.19.0` to npm (`npm publish --access public`). Confirm https://www.npmjs.com/package/@chappibunny/repolens shows `1.19.0` and that the published `package.json` contains `"mcpName": "io.github.CHAPIBUNNY/repolens"`.
+1. Publish `@chappibunny/repolens@1.19.1` to npm (`npm publish --access public`). Confirm https://www.npmjs.com/package/@chappibunny/repolens shows `1.19.1` and that the published `package.json` contains `"mcpName": "io.github.CHAPIBUNNY/repolens"`.
 2. Install the publisher CLI:
 
 ```bash
@@ -71,7 +71,7 @@ sudo mv mcp-publisher /usr/local/bin/
 mcp-publisher --help
 ```
 
-3. From a checkout that contains this repo's `server.json` (version `1.19.0`):
+3. From a checkout that contains this repo's `server.json` (version `1.19.1`):
 
 ```bash
 mcp-publisher login github
@@ -126,7 +126,7 @@ When dependencies change, regenerate the lockfile and commit it. If npm 10's res
 
 ### Action modes that do not wait for npm
 
-`command: comment` and `command: badge` execute `scripts/pr-comment-run.js` and `scripts/badge-run.js` from the action checkout. `publish`, `demo`, and `doctor` still install `@chappibunny/repolens@<version>`. A pull request must not publish the package. `repolens badge` and `repolens comment` ship in the 1.19.0 npm package as well. Tag `v1.19.0` and let `release.yml` publish. Do not publish by hand from a development checkout.
+`command: comment` and `command: badge` execute `scripts/pr-comment-run.js` and `scripts/badge-run.js` from the action checkout. `publish`, `demo`, and `doctor` still install `@chappibunny/repolens@<version>`. A pull request must not publish the package. `repolens badge` and `repolens comment` ship in the 1.19.1 npm package as well. Tag `v1.19.1` and let `release.yml` publish. Do not publish by hand from a development checkout.
 
 ### npm Publishing
 

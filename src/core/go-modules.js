@@ -8,6 +8,18 @@ function norm(file) {
   return String(file || "").replace(/\\/g, "/");
 }
 
+/**
+ * A `package main` file that is the program, not a maintainer tool.
+ * `cmd/` and `internal/cmd/` are commands. Any other `internal/` main
+ * (zap's `internal/readme/readme.go`, which generates the README) is not.
+ */
+export function isGoProgramEntry(file) {
+  const parts = norm(file).split("/");
+  const internalAt = parts.indexOf("internal");
+  if (internalAt === -1) return true;
+  return parts[internalAt + 1] === "cmd";
+}
+
 /** Directory of a non-test `.go` file, `""` at the repo root, or null. */
 export function goModuleDir(file) {
   const normalized = norm(file);

@@ -184,6 +184,26 @@ describe("analyzeSecurityPatterns", () => {
     expect(finding.severity).toBe("low");
   });
 
+  it("does not flag fixture tokens in a mocks module", async () => {
+    const file = await writeFile("mocks.ts", `
+      export const dummyToken = {
+        access_token: "15d42a4d-1948-4de4-ba78-b8a893feaf45",
+        refresh_token: "1//04dX-1234567890abcdef-567890abcdef1234",
+      };
+    `);
+    const result = await analyzeSecurityPatterns([file], tmpDir);
+    expect(result.findings.some((finding) => finding.id === "hardcoded-password")).toBe(false);
+  });
+
+  it("skips TypeScript type tests", async () => {
+    const file = await writeFile("index.test-d.ts", `
+      eval("type test");
+      app.get("/hello", (c) => c.json({ message: "Hello" }));
+    `);
+    const result = await analyzeSecurityPatterns([file], tmpDir);
+    expect(result.detected).toBe(false);
+  });
+
   it("skips test files", async () => {
     const file = await writeFile("evil.test.js", `
       eval("some test code");

@@ -2,7 +2,33 @@
 
 All notable changes to RepoLens will be documented in this file.
 
-## Unreleased
+## 1.19.1 (2026-12-09)
+
+Accuracy fixes from the 9 Dec 2026 gap test of published 1.19.0.
+
+### Fixes
+
+- Nested packages in a Go library are "Go library package", not "Application module". A `package main` under `internal/` that is not `internal/cmd` does not make the repository a CLI. uber-go/zap `4892335` has `internal/readme/readme.go`, which generates the README. 1.19.0 called the repo a command-line interface and pointed onboarding at that file. zapcore (21 files), buffer, and zaptest are library packages, and onboarding says Library: callers import the package. A real `cmd/` or `internal/cmd` program is still a Go command.
+- Express-style routes inside a template literal that contains `${...}` are not listed as endpoints. The captured text is source (`/oauth-protected-resource${rsPath === `), not a URL. TypeScript type tests (`*.test-d.ts`, `*.spec-d.ts`) are test files, so example routes in them are not the API. On honojs/middleware `f8b3d23`, the API surface is `GET /oauth-authorization-server`. 1.19.0 also listed `GET /hello` from `packages/zod-openapi/src/index.test-d.ts` and the broken template path.
+- Fixture tokens in a `mocks.ts` / `mock.ts` / `*.mock.ts` module are not high-severity hardcoded secrets. The same middleware repo reported 21 high findings, all `refresh_token` and `access_token` values in `packages/oauth-providers/mocks.ts`. It now reports 3 low findings. A real `password: "..."` in product code is still high.
+- "Next.js App Router" is reported only when Next.js is detected. A `controllers` or `handlers` directory is an API route pattern only for a web stack (JavaScript, TypeScript, or a detected web framework). jesseduffield/lazygit `b7ffecd` is a Go TUI. 1.19.0 described `pkg/app` as the Next.js App Router and `pkg/gui/controllers` as HTTP endpoints. An `api/` or `routes/` directory is unchanged.
+- `repolens ask` does not say an unsupported language has no cycles, no hubs, or no orphan files. casey/just `ef763da` (Rust, 158 product files) answers that Rust is not supported for import analysis. A repository whose graph was built and has no cycles still says so.
+- The system map does not strip a dotted directory name as if it were a file extension. `src/MediatR.Contracts` was absorbing edges that belong to `src/MediatR`, and the import total was labeled as modules. jbogard/MediatR `1fad4c7` now shows `MediatR` imported by 3 modules (178 imports). `MediatR.Contracts` stays a separate module.
+- A product module imported only by test modules is not "Shared infrastructure". pallets/click `08b803c` listed `src/click` as imported by 5 modules. Those 5 modules are its tests.
+- MCP tools on a repository with no `.repolens.yml` use the same language detection as `repolens demo` and `repolens ask`, including module roots. 1.19.0 used a fixed root list, so click's `tests/` was one module in MCP and five modules in `demo`.
+
+### Hands-on
+
+Published `@chappibunny/repolens@1.19.0`, then this tree, on the same shallow clones. Wall times are `CI=1` `demo` (scan / render / demo phase total).
+
+| Repo | SHA | 1.19.0 | After |
+|------|-----|--------|-------|
+| honojs/middleware | `f8b3d23` | 46 modules, 329 files, 182 edges, 0 cycles. API had 3 routes including a type test and a template fragment. 21 high security findings. Demo 910ms (total 1.8s). | 1 API route (`GET /oauth-authorization-server`). 3 low security findings. Demo 1.2s (total 2.2s). |
+| pallets/click | `08b803c` | `src/click` "Application module · Shared infrastructure (imported by 5 modules)". 77 files, 139 edges, 1 cycle (`_compat.py` ↔ `_winconsole.py`). Demo 250ms (total 478ms). | `src/click` is "Application module" with no test-importer hub role. Demo 368ms (total 709ms). |
+| jesseduffield/lazygit | `b7ffecd` | 91 modules, 1457 files, 378 Go package edges, 0 cycles. Patterns included Next.js App Router and API route pattern. Demo 810ms (total 1.5s). | Those two patterns are gone. CLI, shared utilities, integration adapters, tests, and an acyclic graph remain. Demo 1.4s (total 2.6s). |
+| uber-go/zap | `4892335` | 19 modules, 142 files, 65 non-test Go files, 30 package edges, 0 cycles. zapcore "Application module". Type: command-line interface. Entry point `internal/readme/readme.go`. Demo 233ms (total 441ms). | zapcore, buffer, zaptest are "Go library package". Type: Library. No `package main` entry point. `internal/readme` is "Go command (package main)". Demo 274ms (total 518ms). |
+| jbogard/MediatR | `1fad4c7` | 5 modules, 121 files, 333 edges, 2 namespace cycles. System map: MediatR.Contracts imported by 178 modules. Demo 357ms (total 684ms). | System map: MediatR imported by 3 modules (178 imports). Demo 453ms (total 879ms). |
+| casey/just | `ef763da` | 6 modules, 278 files. Graph, health, and security say Rust is unsupported. `ask` "what cycles are there?" answered "The dependency graph lists no cycles." Install step is `cargo build`. Demo 124ms (total 209ms). | `ask` names Rust as unsupported and says that is not a claim of no cycles or hubs. Demo 253ms (total 401ms). |
 
 ## 1.19.0 (2026-12-07)
 

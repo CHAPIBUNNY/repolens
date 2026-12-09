@@ -138,6 +138,23 @@ describe("mcp tools", () => {
     }
   });
 
+  it("uses detected module roots when the repo has no config file", async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "repolens-mcp-detect-"));
+    process.env.REPOLENS_WORKSPACE = root;
+    await fs.mkdir(path.join(root, "src"), { recursive: true });
+    await fs.mkdir(path.join(root, "tests", "unit"), { recursive: true });
+    await fs.writeFile(path.join(root, "src", "index.js"), "export const n = 1;\n");
+    await fs.writeFile(path.join(root, "tests", "unit", "app.test.js"), "import { n } from '../../src/index.js';\nexport const t = n;\n");
+    try {
+      const modules = await callTool("list_modules", {});
+      expect(modules.isError).toBeUndefined();
+      expect(modules.content[0].text).toContain("`tests/unit`");
+      expect(modules.content[0].text).toContain("`src`");
+    } finally {
+      await fs.rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("lists the read-only tools over the MCP transport", async () => {
     const root = await fixtureRepo();
     process.env.REPOLENS_WORKSPACE = root;

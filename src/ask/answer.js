@@ -1,4 +1,5 @@
 import { generateText } from "../ai/provider.js";
+import { coverageLine } from "../analyzers/language-coverage.js";
 import { factsForModel } from "./facts.js";
 
 const REFUSAL = "This question cannot be answered from the dependency graph.";
@@ -199,10 +200,20 @@ function unanswered(question) {
   };
 }
 
-function noMatch(question, subject) {
+function unsupportedNote(facts) {
+  if (facts?.coverage?.status !== "unsupported") return "";
+  const line = coverageLine(facts.coverage, "import analysis");
+  if (!line) return "";
+  return `${line} No import graph was built, so this is not a claim that the repository has no cycles, hubs, or orphan files.`;
+}
+
+function noMatch(question, subject, facts) {
+  const gap = unsupportedNote(facts);
   return {
     question,
-    answer: `No module or file in the dependency graph matches "${subject}".`,
+    answer: gap
+      ? `${gap} No scanned module name matches "${subject}".`
+      : `No module or file in the dependency graph matches "${subject}".`,
     citations: [],
     mode: "deterministic",
     unanswered: false,
@@ -235,7 +246,7 @@ export function answerDeterministic(question, facts) {
         };
       }
     }
-    if (!nodes.length) return noMatch(asked, subject);
+    if (!nodes.length) return noMatch(asked, subject, facts);
 
     if (intent === "where") {
       const citations = dedupeCitations(nodes.slice(0, 25).map((node) => cite(facts, node.file)));
@@ -346,9 +357,10 @@ export function answerDeterministic(question, facts) {
   if (intent === "hubs") {
     const hubs = facts.hubs || [];
     if (!hubs.length) {
+      const gap = unsupportedNote(facts);
       return {
         question: asked,
-        answer: "The dependency graph lists no hubs.",
+        answer: gap || "The dependency graph lists no hubs.",
         citations: [],
         mode: "deterministic",
         unanswered: false,
@@ -367,9 +379,10 @@ export function answerDeterministic(question, facts) {
   if (intent === "orphans") {
     const orphans = facts.orphans || [];
     if (!orphans.length) {
+      const gap = unsupportedNote(facts);
       return {
         question: asked,
-        answer: "The dependency graph lists no orphan files.",
+        answer: gap || "The dependency graph lists no orphan files.",
         citations: [],
         mode: "deterministic",
         unanswered: false,
@@ -388,7 +401,17 @@ export function answerDeterministic(question, facts) {
   if (intent === "risk") {
     const rows = facts.health || [];
     if (!rows.length) {
+      const gap = unsupportedNote(facts);
       const hubs = facts.hubs || [];
+      if (gap) {
+        return {
+          question: asked,
+          answer: gap,
+          citations: [],
+          mode: "deterministic",
+          unanswered: false,
+        };
+      }
       if (!hubs.length) {
         return {
           question: asked,
@@ -422,13 +445,16 @@ export function answerDeterministic(question, facts) {
 function cycleAnswer(question, cycles, facts, subject) {
   const list = cycles || [];
   if (!list.length) {
+    const gap = unsupportedNote(facts);
     const nodes = subject ? matchNodes(subject, facts) : [];
     return {
       question,
-      answer: subject
-        ? `No cycle in the dependency graph includes ${subject}.`
-        : "The dependency graph lists no cycles.",
-      citations: dedupeCitations(nodes.slice(0, 5).map((node) => cite(facts, node.file))),
+      answer: gap
+        ? gap
+        : subject
+          ? `No cycle in the dependency graph includes ${subject}.`
+          : "The dependency graph lists no cycles.",
+      citations: gap ? [] : dedupeCitations(nodes.slice(0, 5).map((node) => cite(facts, node.file))),
       mode: "deterministic",
       unanswered: false,
     };
