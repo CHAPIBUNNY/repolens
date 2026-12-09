@@ -220,6 +220,24 @@ export function hasContainerSegment(modulePath) {
   return String(modulePath).replace(/\\/g, "/").split("/").some((segment) => GENERIC_CONTAINER_SEGMENTS.has(segment.toLowerCase()));
 }
 
+/** A user hint that matches this path, or null. Built-in domain guesses are not included. */
+export function matchingCustomHint(modulePath, customHints = [], evidence = {}) {
+  for (const hint of customHints) {
+    for (const keyword of hint.match || []) {
+      if (REACT_HOOK_KEYWORDS.has(keyword) && !evidence.react) continue;
+      if (pathHasKeyword(modulePath, keyword)) {
+        return {
+          domain: hint.domain,
+          description: domainEvidenceText(hint, modulePath, keyword, evidence),
+          confidence: "pattern_match",
+          matchedKeyword: keyword,
+        };
+      }
+    }
+  }
+  return null;
+}
+
 export function inferDomain(modulePath, customHints = [], evidence = {}) {
   const customSet = new Set(customHints);
   const hints = [...customHints, ...DEFAULT_DOMAIN_HINTS];
@@ -283,17 +301,21 @@ export function groupModulesByDomain(modules, customHints = [], depGraph = null)
     // in dorny/test-reporter is not an "Analytics & Reporting" domain.
     // Files at the repository root are keyed by the project name (`test-reporter`); the
     // name is not a domain keyword.
-    const inference = module.goPackage && (module.flat || module.goLibrary || module.goMain)
+    const evidence = moduleEvidence(module.key, depGraph);
+    // Configured domains win. The Go package label is only the fallback.
+    const custom = matchingCustomHint(module.flat ? "" : module.key, customHints, evidence);
+    const goFallback = module.goPackage && (module.flat || module.goLibrary || module.goMain)
       ? (module.goMain
         ? { domain: "CLI & Commands", description: "Go command (package main)", confidence: "go_package", matchedKeyword: null }
         : { domain: "Core Source", description: module.flat
           ? "The Go module's root package, which other code imports"
           : "A Go library package other code imports", confidence: "go_package", matchedKeyword: null })
-      : module.flat
+      : null;
+    const inference = custom || goFallback || (module.flat
       ? { ...inferDomain("", customHints), description: "Files at the repository root" }
       : module.fixture
       ? { domain: "Testing", description: `test fixture project built by ${describeFixtureScripts(module.fixture)}`, confidence: "fixture_script", matchedKeyword: null }
-      : testModuleInference(module.key, customHints) || inferDomain(module.key, customHints, moduleEvidence(module.key, depGraph));
+      : testModuleInference(module.key, customHints) || inferDomain(module.key, customHints, evidence));
     const domainName = inference.domain;
     
     if (!domainGroups[domainName]) {

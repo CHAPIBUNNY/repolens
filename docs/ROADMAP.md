@@ -2,13 +2,13 @@
 
 This document outlines the development path for RepoLens — what's shipped, what's next, and where we're headed.
 
-**Current Version:** 1.19.1  
+**Current Version:** 1.19.2  
 **npm Package:** `@chappibunny/repolens`  
 **Last Updated:** December 2026
 
 ---
 
-## What's Shipped (v0.1.0 → v1.19.1)
+## What's Shipped (v0.1.0 → v1.19.2)
 
 Everything below is live, tested, and available on npm.
 
@@ -164,6 +164,12 @@ Everything below is live, tested, and available on npm.
 - ✅ `server.json` for the MCP Registry (`io.github.CHAPIBUNNY/repolens`) and `smithery.yaml`
 - ✅ Composite GitHub Action **RepoLens Architecture Docs** (`action.yml`). Marketplace listing is a release checkbox
 - ✅ Docs by RepoLens badge on generated Markdown, on by default, `branding: false` to disable
+
+## v1.19.2: Review follow-ups (9 Dec 2026)
+
+- Test-file importers are classified by file path, so colocated `*.test.js` files do not create a shared-infrastructure role
+- Django, FastAPI, and Flask keep controller and handler API patterns. Go without a web framework does not
+- User domain hints win over the Go library label. `ask` on an unsupported language cites a scanned module such as `src` and still says the graph was not built
 
 ## v1.19.1: Gap-test accuracy (9 Dec 2026)
 
