@@ -5,6 +5,7 @@ import path from "node:path";
 import { scanRepo, isExpressPath } from "../src/core/scan.js";
 import { isTestPath } from "../src/utils/path-roles.js";
 import { buildAIContext, computeModuleLevelMetrics, describeModuleRole } from "../src/analyzers/context-builder.js";
+import { groupModulesByDomain } from "../src/analyzers/domain-inference.js";
 import { renderModuleCatalog } from "../src/renderers/render.js";
 import { renderSystemMap } from "../src/renderers/renderMap.js";
 import { answerDeterministic } from "../src/ask/answer.js";
@@ -164,5 +165,92 @@ describe("2026-12-09 gap test regressions", () => {
     expect(hubs.answer).toMatch(/not supported for import analysis/);
     expect(hubs.answer).not.toMatch(/lists no hubs/);
     expect(where.answer).toMatch(/not supported for import analysis/);
+  });
+
+  it("does not treat colocated test files as product importers", () => {
+    const modules = [
+      { key: "src/lib", fileCount: 1 },
+      { key: "src/a", fileCount: 1 },
+      { key: "src/b", fileCount: 1 },
+      { key: "src/c", fileCount: 1 },
+    ];
+    const nodes = [
+      { key: "src/lib/index", file: "src/lib/index.js", imports: [] },
+      { key: "src/a/helper.test", file: "src/a/helper.test.js", imports: ["src/lib/index"] },
+      { key: "src/b/helper.test", file: "src/b/helper.test.js", imports: ["src/lib/index"] },
+      { key: "src/c/helper.test", file: "src/c/helper.test.js", imports: ["src/lib/index"] },
+    ];
+    const metrics = computeModuleLevelMetrics({ nodes, edges: [] }, modules);
+    const role = describeModuleRole(modules[0], metrics);
+    expect(role == null || !/Shared infrastructure|Critical shared/.test(String(role))).toBe(true);
+    expect(metrics.get("src/lib").productFanIn).toBe(0);
+  });
+
+  it("keeps the API route pattern for FastAPI controllers and not for Go", () => {
+    const fastapi = buildAIContext(
+      {
+        filesCount: 3,
+        modules: [{ key: "app/controllers", fileCount: 3 }],
+        api: [],
+        pages: [],
+        metadata: { languages: new Set(["Python"]), frameworks: ["FastAPI"], projectKind: "library" },
+      },
+      { project: { name: "api" } },
+      { nodes: [], edges: [], cycles: [], externalDeps: ["fastapi"], stats: { cycles: 0, totalEdges: 0 } },
+    );
+    expect(fastapi.patterns.some((pattern) => pattern.startsWith("API route pattern"))).toBe(true);
+    expect(fastapi.patterns.some((pattern) => pattern.includes("app/controllers"))).toBe(true);
+
+    for (const framework of ["Django", "Flask"]) {
+      const app = buildAIContext(
+        {
+          filesCount: 2,
+          modules: [{ key: "app/controllers", fileCount: 2 }],
+          api: [],
+          pages: [],
+          metadata: { languages: new Set(["Python"]), frameworks: [framework], projectKind: "library" },
+        },
+        { project: { name: framework.toLowerCase() } },
+        { nodes: [], edges: [], cycles: [], externalDeps: [], stats: { cycles: 0, totalEdges: 0 } },
+      );
+      expect(app.patterns.some((pattern) => pattern.startsWith("API route pattern"))).toBe(true);
+    }
+  });
+
+  it("lets a user domain hint win over the Go library label", () => {
+    const modules = [{ key: "payments", fileCount: 4, goPackage: true, goLibrary: true }];
+    const hinted = groupModulesByDomain(modules, [{
+      match: ["payments"],
+      domain: "Billing",
+      description: "Billing domain",
+    }]);
+    expect(hinted.map((group) => group.name)).toEqual(["Billing"]);
+    const fallback = groupModulesByDomain(modules, []);
+    expect(fallback.map((group) => group.name)).toEqual(["Core Source"]);
+  });
+
+  it("cites a scanned module on an unsupported repo instead of saying it is missing", () => {
+    const facts = {
+      modules: [{ key: "src", fileCount: 152 }],
+      nodes: [],
+      edges: [],
+      cycles: [],
+      hubs: [],
+      orphans: [],
+      health: [],
+      externalDeps: [],
+      coverage: {
+        status: "unsupported",
+        productBased: true,
+        analyzedFiles: 0,
+        vendoredAnalyzedFiles: 0,
+        unanalyzedLanguages: [{ label: "Rust", files: 158 }],
+      },
+    };
+    const where = answerDeterministic("where is src", facts);
+    expect(where.answer).toMatch(/Rust \(158 product files\) is not supported/);
+    expect(where.answer).toMatch(/`src`/);
+    expect(where.answer).not.toMatch(/No scanned module name matches/);
+    expect(where.citations.some((citation) => citation.module === "src")).toBe(true);
   });
 });

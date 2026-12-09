@@ -92,7 +92,10 @@ export function computeModuleLevelMetrics(depGraph, modules) {
       if (!importersOf.has(to)) importersOf.set(to, new Set());
       importedFrom.get(from).add(to);
       importersOf.get(to).add(from);
-      if (!isTestPath(from)) {
+      // Colocated tests (`src/a/helper.test.js`) sit in a product module.
+      // The file path decides, not only the module key.
+      const fromFile = node.file || node.key;
+      if (!isTestPath(fromFile) && !isTestPath(from)) {
         if (!productImportersOf.has(to)) productImportersOf.set(to, new Set());
         productImportersOf.get(to).add(from);
       }
@@ -345,7 +348,7 @@ const HANDLER_DIRECTORY_SEGMENTS = new Set([
 
 function projectLooksWeb(signals = {}) {
   const frameworks = signals.frameworks || [];
-  if (frameworks.some((name) => /next|express|hono|fastify|koa|nest|gin|echo|fiber|asp\.net|spring|actix/i.test(String(name)))) {
+  if (frameworks.some((name) => /next|express|hono|fastify|koa|nest|gin|echo|fiber|asp\.net|spring|actix|django|fastapi|flask/i.test(String(name)))) {
     return true;
   }
   const languages = (signals.languages || []).map((name) => String(name).toLowerCase());

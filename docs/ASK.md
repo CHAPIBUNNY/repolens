@@ -40,7 +40,7 @@ Deterministic questions it matches:
 
 Anything else returns a sentence that the question cannot be answered from the dependency graph, with no citations.
 
-When the import graph was not built because the product source is in an unsupported language (Rust, for example), answers about cycles, hubs, orphans, and risk say that language is not supported. They do not say the repository has no cycles or no hubs. `where is` still only matches module and file names that were scanned. A phrase such as "where is option parsing handled" is declined when no name matches. The JSON fields stay `{question, answer, citations, mode}`.
+When the import graph was not built because the product source is in an unsupported language (Rust, for example), answers about cycles, hubs, orphans, and risk say that language is not supported. They do not say the repository has no cycles or no hubs. `where is` searches graph nodes and, when the graph is empty, the scanned module list. `where is src` cites `src` when that module was scanned, and it still includes the unsupported-language notice. A phrase such as "where is option parsing handled" says no scanned module name matches when none does. The JSON fields stay `{question, answer, citations, mode}`.
 
 ## JSON contract
 

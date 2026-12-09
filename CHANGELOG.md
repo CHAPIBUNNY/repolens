@@ -2,6 +2,17 @@
 
 All notable changes to RepoLens will be documented in this file.
 
+## 1.19.2 (2026-12-09)
+
+Follow-up fixes from the review of 1.19.1. `configVersion` stays 1.
+
+### Fixes
+
+- A product module's fan-in ignores test files by path, not only by module key. `src/a/helper.test.js` lives in module `src/a`, and three such files no longer label another module "Shared infrastructure".
+- Django, FastAPI, and Flask count as web stacks, so a `controllers` or `handlers` directory keeps the API route pattern. Go with no web framework still does not.
+- A matching user domain hint wins over the Go library "Core Source" label. The Go label is the fallback when no hint matches.
+- On an unsupported language, `repolens ask` searches scanned modules before it says nothing matches. `where is src` cites `src` and still says the import graph was not built.
+
 ## 1.19.1 (2026-12-09)
 
 Accuracy fixes from the 9 Dec 2026 gap test of published 1.19.0.

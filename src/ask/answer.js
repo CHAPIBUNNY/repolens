@@ -207,13 +207,46 @@ function unsupportedNote(facts) {
   return `${line} No import graph was built, so this is not a claim that the repository has no cycles, hubs, or orphan files.`;
 }
 
+function scannedModuleHits(subject, facts) {
+  const wanted = normToken(cleanSubject(subject));
+  if (!wanted) return [];
+  const exact = [];
+  const partial = [];
+  for (const mod of facts.modules || []) {
+    const key = normToken(mod.key || "");
+    if (!key) continue;
+    if (key === wanted) exact.push(mod);
+    else if (key.endsWith(`/${wanted}`)) partial.push(mod);
+  }
+  if (exact.length) return exact;
+  return partial.slice(0, 12);
+}
+
 function noMatch(question, subject, facts) {
   const gap = unsupportedNote(facts);
+  if (gap) {
+    const mods = scannedModuleHits(subject, facts);
+    if (mods.length) {
+      const names = mods.map((mod) => `\`${mod.key}\``).join(", ");
+      return {
+        question,
+        answer: `${gap} Scanned module ${names} matches "${subject}".`,
+        citations: mods.map((mod) => ({ file: mod.key, module: mod.key })),
+        mode: "deterministic",
+        unanswered: false,
+      };
+    }
+    return {
+      question,
+      answer: `${gap} No scanned module name matches "${subject}".`,
+      citations: [],
+      mode: "deterministic",
+      unanswered: false,
+    };
+  }
   return {
     question,
-    answer: gap
-      ? `${gap} No scanned module name matches "${subject}".`
-      : `No module or file in the dependency graph matches "${subject}".`,
+    answer: `No module or file in the dependency graph matches "${subject}".`,
     citations: [],
     mode: "deterministic",
     unanswered: false,

@@ -3,7 +3,14 @@
 This document tracks known issues, limitations, and edge cases in RepoLens. We're committed to transparency about what works, what doesn't, and what we're working on.
 
 **Last Updated:** December 2026  
-**Version:** 1.19.1
+**Version:** 1.19.2
+
+## Review follow-ups (fixed in 1.19.2)
+
+- Colocated `*.test.js` files inside a product folder no longer count as product importers.
+- Django, FastAPI, and Flask keep the API route pattern for `controllers` and `handlers`. Go without a web framework does not.
+- A user domain hint wins over the Go library "Core Source" label.
+- `repolens ask` on an unsupported language searches scanned modules before it says nothing matches. The unsupported notice stays.
 
 ## Gap test 9 Dec 2026 (fixed in 1.19.1)
 
