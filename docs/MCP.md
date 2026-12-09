@@ -16,6 +16,8 @@ The command is `repolens mcp`. `repolens mcp --help` prints that command's usage
 | `ask` | Answer a question from the dependency graph. JSON `{question, answer, citations, mode}`. Deterministic unless `deterministic` is `false` | No |
 | `generate_docs` | Writes the Markdown set into `outputDir` | Yes |
 
+When the workspace has no `.repolens.yml`, the tools use the same language detection as `repolens demo` and `repolens ask` (`scan.include` and `module_roots`). A fixed root list is not used.
+
 Every `root` and `outputDir` value has to stay inside the workspace. The workspace is `REPOLENS_WORKSPACE` when that variable is set, otherwise the process working directory. Absolute paths and `..` that leave the workspace are rejected. The same path helpers used by the CLI (`isInsideRoot`, `resolveOutputDir`) enforce that.
 
 `generate_docs` and `ask` are deterministic by default (`deterministic: true`). Deterministic mode turns AI off for that call and does not make network calls. Pass `deterministic: false` only when you want the normal AI providers, which do use the network. `ask` then sends graph facts and the question, never source code, and drops citations that are not in the graph. The same rules are in [ASK.md](ASK.md).

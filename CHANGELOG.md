@@ -2,7 +2,7 @@
 
 All notable changes to RepoLens will be documented in this file.
 
-## Unreleased
+## 1.19.1 (2026-12-09)
 
 Accuracy fixes from the 9 Dec 2026 gap test of published 1.19.0.
 

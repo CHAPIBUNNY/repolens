@@ -34,7 +34,7 @@ RepoLens is the npm package \`@chappibunny/repolens\` (Node.js 18+). It is a CLI
 - [publish](${REPO_URL}/blob/main/docs/INSTALLATION.md): \`npx @chappibunny/repolens publish\` scans and publishes. Opt-in Slack notifications use \`SLACK_WEBHOOK_URL\` (never logged) for publish, architecture drift, and new cycles
 - [badge](${REPO_URL}/blob/main/README.md): \`npx @chappibunny/repolens badge\` prints shields.io code-health JSON, SVG, or markdown
 - [comment](${REPO_URL}/blob/main/README.md): \`npx @chappibunny/repolens comment --base <ref> --head <ref>\` prints an architecture diff. It does not call a model unless \`--ai\` or \`REPOLENS_COMMENT_AI=true\` is set with AI enabled
-- [ask](${REPO_URL}/blob/main/docs/ASK.md): \`npx @chappibunny/repolens ask "<question>"\` answers from the dependency graph with file and edge citations. Deterministic by default. \`--json\` prints \`{question, answer, citations, mode}\`
+- [ask](${REPO_URL}/blob/main/docs/ASK.md): \`npx @chappibunny/repolens ask "<question>"\` answers from the dependency graph with file and edge citations. Deterministic by default. \`--json\` prints \`{question, answer, citations, mode}\`. On an unsupported language it says the language is not supported. It does not claim there are no cycles or hubs
 - [app](${REPO_URL}/blob/main/docs/GITHUB_APP.md): \`npx @chappibunny/repolens app\` self-hosts the GitHub App webhook. \`--manifest\` prints the manifest. No credentials are required to print it
 - [doctor](${REPO_URL}/blob/main/docs/INSTALLATION.md): \`npx @chappibunny/repolens doctor\` validates setup
 - [mcp](${REPO_URL}/blob/main/docs/MCP.md): \`npx -y @chappibunny/repolens mcp\` starts the stdio server
@@ -44,7 +44,7 @@ RepoLens is the npm package \`@chappibunny/repolens\` (Node.js 18+). It is a CLI
 - [MCP.md](${REPO_URL}/blob/main/docs/MCP.md): client configs for Cursor, Claude Desktop, VS Code, and Cline
 - Command: \`npx -y @chappibunny/repolens mcp\`
 - Tools: \`get_system_overview\`, \`list_modules\`, \`get_api_surface\`, \`get_dependency_graph\`, \`get_architecture_diff\`, \`ask\`, \`generate_docs\`
-- Optional env \`REPOLENS_WORKSPACE\` points at a repository. Paths cannot leave that directory. \`generate_docs\` is the only tool that writes files.
+- Optional env \`REPOLENS_WORKSPACE\` points at a repository. Paths cannot leave that directory. \`generate_docs\` is the only tool that writes files. With no \`.repolens.yml\`, tools use the same language detection as \`repolens demo\`.
 
 ## GitHub Action
 
@@ -97,7 +97,7 @@ Agent-oriented install steps, including the Cline MCP snippet, are in llms-insta
 - \`repolens watch\` regenerates docs on change and exits 2 when nothing matches.
 - \`repolens badge\` prints a shields.io endpoint JSON document for the code-health score (0–100). \`--format svg\` prints a square SVG. \`--format markdown --url https://host/repolens-badge.json\` prints a README snippet. \`--format all --out repolens-badge.json\` writes JSON and SVG. Exit 2 when no JavaScript, TypeScript, Python, Go, Java, or C# files were scored. The score is not reported as 100 when zero files match.
 - \`repolens comment --base <ref> --head <ref>\` compares those commits. It prints markdown locally. In GitHub Actions, with \`GITHUB_TOKEN\`, \`GITHUB_REPOSITORY\`, and a pull_request event, it creates or updates one comment. The body does not call a model unless \`--ai\` or \`REPOLENS_COMMENT_AI=true\` is set, \`REPOLENS_AI_ENABLED=true\`, and a provider key is configured. Those extra lines cite only edges in the diff. \`repolens badge\` never calls a model.
-- \`repolens ask "<question>"\` answers from modules, import edges, cycles, hubs, orphans, and health scores. \`--json\` prints \`{question, answer, citations, mode}\`. The default is deterministic and offline. \`--ai\` sends graph facts and the question to the configured provider, never source code, and drops citations that are not in the graph. See docs/ASK.md. VS Code hover text is a follow-up in CHAPIBUNNY/repolens-vscode using that JSON.
+- \`repolens ask "<question>"\` answers from modules, import edges, cycles, hubs, orphans, and health scores. \`--json\` prints \`{question, answer, citations, mode}\`. The default is deterministic and offline. \`--ai\` sends graph facts and the question to the configured provider, never source code, and drops citations that are not in the graph. On an unsupported language it says that language is not supported. It does not claim there are no cycles or hubs. See docs/ASK.md. VS Code hover text is a follow-up in CHAPIBUNNY/repolens-vscode using that JSON.
 - \`repolens app\` self-hosts a GitHub App webhook. It verifies \`X-Hub-Signature-256\`, posts a Check Run named RepoLens, and updates the sticky architecture comment. \`repolens app --manifest\` prints the manifest and needs no secrets. Listening needs \`REPOLENS_APP_ID\`, \`REPOLENS_WEBHOOK_SECRET\`, and a private key. See docs/GITHUB_APP.md.
 - \`repolens mcp\` starts the stdio MCP server. \`repolens-mcp\` is the same entry.
 
@@ -141,7 +141,7 @@ permissions:
 {"mcpServers":{"repolens":{"command":"npx","args":["-y","@chappibunny/repolens","mcp"]}}}
 \`\`\`
 
-Tools: \`get_system_overview\`, \`list_modules\`, \`get_api_surface\`, \`get_dependency_graph\`, \`get_architecture_diff\`, \`ask\`, \`generate_docs\`. Deterministic tools do not use the network. \`ask\` is deterministic unless the call sets \`deterministic: false\`, and then only when AI is enabled with a key. The model receives graph facts, not source code. \`generate_docs\` writes Markdown inside the workspace. Set \`REPOLENS_WORKSPACE\` to choose the repository. If \`npx\` reports \`Unknown command: mcp\`, the resolved release is older than 1.14.0; use \`@chappibunny/repolens@latest\`.
+Tools: \`get_system_overview\`, \`list_modules\`, \`get_api_surface\`, \`get_dependency_graph\`, \`get_architecture_diff\`, \`ask\`, \`generate_docs\`. Deterministic tools do not use the network. \`ask\` is deterministic unless the call sets \`deterministic: false\`, and then only when AI is enabled with a key. The model receives graph facts, not source code. \`generate_docs\` writes Markdown inside the workspace. Set \`REPOLENS_WORKSPACE\` to choose the repository. With no \`.repolens.yml\`, the tools use the same language detection as \`repolens demo\`. If \`npx\` reports \`Unknown command: mcp\`, the resolved release is older than 1.14.0; use \`@chappibunny/repolens@latest\`.
 
 ## Gallery and SEO
 

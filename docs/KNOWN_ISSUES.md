@@ -2,8 +2,28 @@
 
 This document tracks known issues, limitations, and edge cases in RepoLens. We're committed to transparency about what works, what doesn't, and what we're working on.
 
-**Last Updated:** November 2026  
-**Version:** 1.19.0
+**Last Updated:** December 2026  
+**Version:** 1.19.1
+
+## Gap test 9 Dec 2026 (fixed in 1.19.1)
+
+Published 1.19.0 on honojs/middleware, pallets/click, jesseduffield/lazygit, uber-go/zap, jbogard/MediatR, and casey/just:
+
+- Nested Go library packages were "Application module", and zap was a CLI because `internal/readme/readme.go` (`package main`) generates the README. Nested library packages are now "Go library package". A `package main` under `internal/` that is not `internal/cmd` does not set the project kind.
+- A template literal route with `${...}` and a `*.test-d.ts` example were listed as HTTP endpoints. They are not. Fixture tokens in `mocks.ts` are not high-severity secrets.
+- A Go folder named `app` was "Next.js App Router", and `controllers` was an HTTP API pattern, without a web stack. Both require that evidence now.
+- `repolens ask` on Rust said the graph listed no cycles. It now says the language is not supported.
+- The system map treated `.Contracts` as a file extension and called file-edge totals "modules".
+- A library imported only by its tests was "Shared infrastructure". Test modules no longer count toward that role.
+- MCP without `.repolens.yml` now uses the same language detection as `demo` and `ask`.
+
+Still open (not built in 1.19.1):
+
+- No Rust import graph. `ask` "where is X handled" matches file and module names only.
+- Python and C# library packages can still be labeled "Application module".
+- A NuGet `PackageReference` whose sources also sit in the repo (MediatR's `MediatR.Contracts`) is not an internal edge, so that project can look isolated.
+- A package workspace can still be told that a high orphan ratio is dead code, including files that only import third-party packages.
+- Onboarding can say "Standard toolchain" when the install command is already `cargo build`.
 
 ## Go doc comments read as `package main` (fixed in 1.18.0)
 

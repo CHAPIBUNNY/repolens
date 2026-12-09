@@ -1,6 +1,6 @@
 # RepoLens — Onboarding Guide
 
-Complete step-by-step setup for RepoLens 1.19.0: publishers (Notion, Confluence, GitHub Wiki, Obsidian, Markdown), AI enhancement, Discord and Slack notifications, the MCP server, and CI/CD automation.
+Complete step-by-step setup for RepoLens 1.19.1: publishers (Notion, Confluence, GitHub Wiki, Obsidian, Markdown), AI enhancement, Discord and Slack notifications, the MCP server, and CI/CD automation.
 
 > **Quick start:** For a 60-second setup, see the [Quick Start](README.md#-quick-start-60-seconds) in the README.
 
@@ -27,8 +27,8 @@ npx @chappibunny/repolens init
 That quick setup fits:
 
 - Python packages (including a top-level package next to `setup.py`)
-- Go modules (`cmd`, `internal`, `pkg`)
-- Rust, Java/Kotlin, and JavaScript/TypeScript projects
+- Go modules (`cmd`, `internal`, `pkg`). Nested packages in a Go library are labeled library packages. A `package main` file under `internal/` that is not `internal/cmd` does not make the repository a CLI
+- Rust, Java/Kotlin, and JavaScript/TypeScript projects. Rust is scanned for structure. Import graphs, health scores, and `repolens ask` cycle or hub answers say Rust is not supported. They do not claim a clean graph. A `Cargo.toml` install step is `cargo build`
 - Polyglot repos, which get a glob for each detected language
 
 ---
@@ -453,7 +453,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
-      - uses: CHAPIBUNNY/repolens@v1.19.0
+      - uses: CHAPIBUNNY/repolens@v1.19.1
         with:
           command: publish
           config: .repolens.yml
@@ -461,7 +461,7 @@ jobs:
           pr-comment: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
 ```
 
-`command` accepts `publish`, `demo`, `doctor`, `comment`, and `badge`. Architecture comments and the code-health badge run from the action checkout on `v1.19.0`. The `v1.15.1` tag only runs the first three, via the published npm package.
+`command` accepts `publish`, `demo`, `doctor`, `comment`, and `badge`. Architecture comments and the code-health badge run from the action checkout on `v1.19.1`. The `v1.15.1` tag only runs the first three, via the published npm package.
 
 ```yaml
 name: RepoLens architecture comment
@@ -477,7 +477,7 @@ jobs:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           fetch-depth: 0
-      - uses: CHAPIBUNNY/repolens@v1.19.0
+      - uses: CHAPIBUNNY/repolens@v1.19.1
         with:
           command: comment
 ```
