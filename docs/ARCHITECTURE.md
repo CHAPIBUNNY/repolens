@@ -27,7 +27,7 @@ from patterns    stack patterns      with insights       + Confluence pages
 - Scores code health for JavaScript/TypeScript, Python, Go, Java, and C# (regex complexity, not an AST)
 - Builds an import graph for JavaScript/TypeScript, Python, Go, Java, and C#. Java and C# edges come from type names (`java-csharp.js`): Java imports, on-demand and static imports, same-package types, and Maven/Gradle modules; C# `using` directives resolved in the enclosing namespace, global usings, and `.csproj` project references. Their cycles are listed between packages / namespaces, not classes, one strongly connected group per entry. JS/TS path aliases (tsconfig `paths`, Vite `resolve.alias`) resolve to local files (`path-aliases.js`). Comments, strings, and Node.js built-ins are skipped. Python `TYPE_CHECKING` blocks, function-local imports, and imports under `if __name__ == "__main__":` are not runtime edges; `from pkg import submodule` resolves to the submodule when it exists. TypeScript type-only imports are not runtime edges: `import type` / `export type` / all-`type` specifier lists, and imports the compiler removes because every name is an interface or type alias or is used only in type positions (`ts-elision.js`; off under `verbatimModuleSyntax`, `preserveValueImports`, `importsNotUsedAsValues: "preserve"`, `erasableSyntaxOnly`, and in decorated files under `emitDecoratorMetadata`; usage inference is also off when part of the tsconfig `extends` chain is not in the checkout). Cycles that close only through them are listed as type-only cycles and not counted. Go `*_test.go` files are not graph nodes. Go hub rows are packages, not files
 - Infers module relationships and dependencies. Pattern names cite the path token or import that matched. Test files are not evidence, and neither are the generic folder names `src` and `lib`. A package with `main`, `module`, or `exports` is a library, so it gets no CLI pattern. "Next.js App Router" is reported only when Next.js is detected, so a Go package named `app` is not that pattern. "API route pattern" requires an `api`, `routes`, `router`, or `endpoint` directory. A `controller` or `handler` directory counts for JavaScript, TypeScript, or a detected web framework, including Django, FastAPI, and Flask. Go with none of those does not get that pattern
-- A Go package directory in a library repository is labeled "Go library package", including nested packages such as `zapcore`. A `package main` file under `internal/` that is not `internal/cmd` (a README generator, for example) does not make the repository a CLI. `cmd/` and `internal/cmd` still do. A product module imported only by test files is not called shared infrastructure. The importing file is what counts, so `src/a/helper.test.js` is a test even though its module is `src/a`. A configured domain hint wins over that Go library label
+- A Go package directory is labeled "Go library package", including nested packages such as `zapcore` and packages in a module that also ships `cmd/` (grpc-go `balancer/rls`). A keyword label such as "Shared utilities" still wins. A `package main` file under `internal/` that is not `internal/cmd` (a README generator, for example) does not make the repository a CLI. `cmd/` and `internal/cmd` still do. A directory named `router` is an API route pattern only for a web stack, same as `controllers`. A product module imported only by test files is not called shared infrastructure. The importing file is what counts, so `src/a/helper.test.js` is a test even though its module is `src/a`. A configured domain hint wins over that Go library label
 - Express-style `router.get` paths that contain `${...}` are not endpoints. `*.test-d.ts` and `*.spec-d.ts` are test files. Fixture tokens in `mocks.ts`, `mock.ts`, and `*.mock.ts` are not high-severity hardcoded secrets
 - `repolens ask` on a language with no import graph (Rust, for example) says that language is not supported. It does not say the repository has no cycles, hubs, or orphan files. `where is` also searches scanned module names, so `src` is cited when that module was scanned. The JSON shape is unchanged
 - The system map matches files to modules without treating a dotted directory name (`.Contracts`) as a file extension. Import totals are counts of imports, and the module count is separate
@@ -79,7 +79,7 @@ bin/repolens.js
         ├── src/mcp/             server.js, tools.js, workspace.js
         ├── src/delivery/        comment.js, architecture-comment.js, comment-constants.js
         ├── src/github-app/      manifest, signature, auth, checkout, handler, server, run
-        ├── src/integrations/    discord.js, slack.js
+        ├── src/integrations/    discord.js, slack.js, webhooks.js
         └── src/plugins/         loader.js, manager.js
 ```
 
@@ -141,7 +141,8 @@ repolens/
 │   ├── docs/
 │   │   ├── generate-doc-set.js  # Document generation orchestration
 │   │   ├── write-doc-set.js     # Write docs to disk
-│   │   └── branding.js          # Docs by RepoLens footer
+│   │   ├── branding.js          # Docs by RepoLens footer
+│   │   └── llms-text.js         # llms.txt and llms-full.txt text
 │   ├── renderers/
 │   │   ├── render.js           # System overview, catalog, API, routes
 │   │   ├── renderDiff.js       # Architecture diff rendering
@@ -157,7 +158,8 @@ repolens/
 │   │   └── markdown.js      # Local Markdown generation
 │   ├── integrations/
 │   │   ├── discord.js       # Discord webhook notifications
-│   │   └── slack.js         # Slack incoming-webhook notifications (publish, drift, new cycles)
+│   │   ├── slack.js         # Slack incoming-webhook notifications (publish, drift, new cycles)
+│   │   └── webhooks.js      # Generic JSON webhooks, schema repolens.webhook.v1, optional HMAC
 │   ├── badge.js             # shields.io code-health JSON, square SVG, markdown snippet
 │   ├── delivery/
 │   │   ├── comment.js       # Short PR comment used by publish

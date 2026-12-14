@@ -268,6 +268,12 @@ Obsidian publishing does not read environment variables and does not make networ
 
 **Fix:** Create an incoming webhook in Slack (Apps → Incoming Webhooks) and set `SLACK_WEBHOOK_URL`. Leave it unset to send nothing. `slack.events` chooses `publish`, `drift`, and `cycles`.
 
+### Custom webhook: notification skipped, or `Custom webhook URL is not a valid https URL`
+
+**Cause:** `REPOLENS_WEBHOOK_URL` and `REPOLENS_WEBHOOK_URLS` are unset, `webhooks.enabled` is false, or a value is not `https` (or it has a username or password). RepoLens does not print the value. `REPOLENS_WEBHOOK_SECRET` does not sign these requests. That variable belongs to `repolens app`.
+
+**Fix:** Set an `https` URL in `REPOLENS_WEBHOOK_URL` or `REPOLENS_WEBHOOK_URLS`. Optional HMAC: `REPOLENS_OUTBOUND_WEBHOOK_SECRET`, header `X-Repolens-Signature-256`. `webhooks.timeoutMs` is 1000 to 30000 (default 10000). `webhooks.retries` is 0 to 3 (default 2). The body schema is `repolens.webhook.v1`. See [WEBHOOKS.md](WEBHOOKS.md).
+
 ---
 
 ## AI Issues
@@ -369,7 +375,7 @@ REPOLENS_AI_TIMEOUT_MS=120000  # 2 minutes
 
 **Fix:**
 
-- Use `CHAPIBUNNY/repolens@v1.19.2` (or a later tag) with `command: comment`. Tag `v1.15.1` does not contain that mode
+- Use `CHAPIBUNNY/repolens@v1.20.0` (or a later tag) with `command: comment`. Tag `v1.15.1` does not contain that mode
 - Set `fetch-depth: 0`
 - Set `permissions: contents: read` and `pull-requests: write`
 - For a fork, open the job summary. RepoLens writes the diff there and exits 0

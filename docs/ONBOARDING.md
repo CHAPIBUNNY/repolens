@@ -1,6 +1,6 @@
 # RepoLens — Onboarding Guide
 
-Complete step-by-step setup for RepoLens 1.19.2: publishers (Notion, Confluence, GitHub Wiki, Obsidian, Markdown), AI enhancement, Discord and Slack notifications, the MCP server, and CI/CD automation.
+Complete step-by-step setup for RepoLens 1.20.0: publishers (Notion, Confluence, GitHub Wiki, Obsidian, Markdown), AI enhancement, Discord, Slack, and custom JSON webhooks, the MCP server, and CI/CD automation.
 
 > **Quick start:** For a 60-second setup, see the [Quick Start](README.md#-quick-start-60-seconds) in the README.
 
@@ -435,6 +435,45 @@ Opt-in. Nothing is sent until `SLACK_WEBHOOK_URL` is set. RepoLens never prints 
 
 ---
 
+## Step 12: Custom Webhooks (Optional)
+
+Opt-in JSON POST. Nothing is sent until `REPOLENS_WEBHOOK_URL` or `REPOLENS_WEBHOOK_URLS` is set. RepoLens never prints those URLs. The schema is `repolens.webhook.v1`. Full field list: [WEBHOOKS.md](WEBHOOKS.md).
+
+### Setup
+
+1. **Choose an https endpoint** that accepts a JSON POST. Do not put a username or password in the URL.
+
+2. **Add to the environment** (do not commit the real values):
+   ```bash
+   REPOLENS_WEBHOOK_URL=https://example.com/hooks/repolens
+   # optional extra endpoints, comma-separated
+   REPOLENS_WEBHOOK_URLS=https://example.com/a,https://example.com/b
+   # optional HMAC secret. This is not REPOLENS_WEBHOOK_SECRET (that one is for repolens app).
+   REPOLENS_OUTBOUND_WEBHOOK_SECRET=replace-with-a-long-random-string
+   ```
+
+3. **Configure in `.repolens.yml`** (optional):
+   ```yaml
+   webhooks:
+     enabled: true
+     notifyOn: significant       # always, significant, or never
+     significantThreshold: 10
+     timeoutMs: 10000            # 1000 to 30000
+     retries: 2                  # 0 to 3 extra attempts
+     events:                     # omitted means all three
+       - publish
+       - drift
+       - cycles
+     branches:
+       - main
+   ```
+
+4. **Add the GitHub Actions secrets** `REPOLENS_WEBHOOK_URL` and, if you sign requests, `REPOLENS_OUTBOUND_WEBHOOK_SECRET`.
+
+When the secret is set, each request has `X-Repolens-Signature-256: sha256=<hex>` over the raw body. `repolens doctor` says whether the URL is set and whether it is signed, and does not print either value. A receiver should check the signature against the raw bytes, not a re-parsed JSON object.
+
+---
+
 ## Use the GitHub Action
 
 Instead of a hand-written `npx` step, you can call the composite action in `action.yml`. `publish`, `demo`, and `doctor` run the published `@chappibunny/repolens` package. `comment` and `badge` run from the action checkout. The `v1.17.0` tag and the npm release both have to exist first.
@@ -453,7 +492,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
-      - uses: CHAPIBUNNY/repolens@v1.19.2
+      - uses: CHAPIBUNNY/repolens@v1.20.0
         with:
           command: publish
           config: .repolens.yml
@@ -461,7 +500,7 @@ jobs:
           pr-comment: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
 ```
 
-`command` accepts `publish`, `demo`, `doctor`, `comment`, and `badge`. Architecture comments and the code-health badge run from the action checkout on `v1.19.2`. The `v1.15.1` tag only runs the first three, via the published npm package.
+`command` accepts `publish`, `demo`, `doctor`, `comment`, and `badge`. Architecture comments and the code-health badge run from the action checkout on `v1.20.0`. The `v1.15.1` tag only runs the first three, via the published npm package.
 
 ```yaml
 name: RepoLens architecture comment
@@ -477,7 +516,7 @@ jobs:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           fetch-depth: 0
-      - uses: CHAPIBUNNY/repolens@v1.19.2
+      - uses: CHAPIBUNNY/repolens@v1.20.0
         with:
           command: comment
 ```

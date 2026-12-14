@@ -117,6 +117,16 @@ webhook (hooks.slack.com/services/...). The URL is never printed. In
 slack.events chooses publish, drift, and cycles. Discord still uses
 DISCORD_WEBHOOK_URL. Nothing is sent when the variable is unset.
 
+Custom webhooks are opt-in JSON POSTs. Set REPOLENS_WEBHOOK_URL, or a
+comma-separated REPOLENS_WEBHOOK_URLS. Both must be https with no
+credentials in the URL. The URL is never printed. An optional
+REPOLENS_OUTBOUND_WEBHOOK_SECRET adds X-Repolens-Signature-256
+(sha256 HMAC of the raw body). That name is not REPOLENS_WEBHOOK_SECRET,
+which belongs to repolens app. webhooks.notifyOn, webhooks.events
+(publish, drift, cycles), webhooks.timeoutMs (1000-30000, default 10000),
+and webhooks.retries (0-3, default 2) live in .repolens.yml. The payload
+schema is repolens.webhook.v1. See docs/WEBHOOKS.md.
+
 ${EXIT_CODES}
 
 Examples:

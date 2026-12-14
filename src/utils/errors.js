@@ -74,6 +74,11 @@ const ERROR_CATALOG = {
     cause: "SLACK_WEBHOOK_URL is not an https Slack incoming webhook (hooks.slack.com/services/...).",
     fix: "Create an incoming webhook in Slack (Apps → Incoming Webhooks) and set SLACK_WEBHOOK_URL. RepoLens does not print the URL.",
   },
+  WEBHOOK_URL_INVALID: {
+    message: "Custom webhook URL is invalid",
+    cause: "REPOLENS_WEBHOOK_URL or REPOLENS_WEBHOOK_URLS is not an https URL, or the URL contains credentials.",
+    fix: "Set an https URL with no username or password. RepoLens does not print the URL. The HMAC secret is REPOLENS_OUTBOUND_WEBHOOK_SECRET, not REPOLENS_WEBHOOK_SECRET (that one is for repolens app).",
+  },
   FILE_PERMISSION_DENIED: {
     message: "Permission denied",
     cause: "RepoLens doesn't have permission to read or write the specified file.",

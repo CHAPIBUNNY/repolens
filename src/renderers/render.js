@@ -115,14 +115,20 @@ export function renderSystemOverview(cfg, scan, depGraph = null) {
 function catalogDescription(module, depRole, evidence = {}) {
   if (module?.docsSite) return "Documentation website (not the product)";
   // Root Go packages, every package in a Go library, and any `package main`
-  // command. Nested packages in an application keep keyword labels.
+  // command. Nested packages in an application keep keyword labels such as
+  // "Shared utilities". The generic fallback is still a Go library package:
+  // a cmd/ tool must not label balancer or zapcore "Application module".
   if (module?.goPackage && (module.flat || module.goLibrary || module.goMain)) {
     const base = module.goMain ? "Go command (package main)" : "Go library package";
     const role = depRole && depRole !== base ? depRole : "";
     return role ? `${base} · ${role}` : base;
   }
   const key = module?.flat ? "" : module?.key;
-  return describeModuleWithTests(module, describeModule(key, depRole, evidence));
+  const described = describeModuleWithTests(module, describeModule(key, depRole, evidence));
+  if (module?.goPackage && /^Application module\b/.test(described)) {
+    return described.replace(/^Application module/, "Go library package");
+  }
+  return described;
 }
 
 function describeModule(key, depRole = null, evidence = {}) {

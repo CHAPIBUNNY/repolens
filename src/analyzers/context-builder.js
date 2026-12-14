@@ -337,13 +337,15 @@ function inferModuleType(modulePath, evidence = {}) {
 const isTestEvidence = isTestPath;
 
 const API_DIRECTORY_SEGMENTS = new Set([
-  "api", "apis", "route", "routes", "router", "routers",
+  "api", "apis", "route", "routes",
   "endpoint", "endpoints",
 ]);
-// GUI and CLI code uses these names without exposing HTTP. They count only
-// when the project is a web stack (lazygit's `pkg/gui/controllers` is not an API).
+// GUI, CLI, and Go libraries use these names without exposing HTTP.
+// They count only when the project is a web stack (lazygit's
+// `pkg/gui/controllers`, grpc-go's `internal/xds/httpfilter/router`).
 const HANDLER_DIRECTORY_SEGMENTS = new Set([
   "controller", "controllers", "handler", "handlers",
+  "router", "routers",
 ]);
 
 function projectLooksWeb(signals = {}) {

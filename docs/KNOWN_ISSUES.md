@@ -3,7 +3,7 @@
 This document tracks known issues, limitations, and edge cases in RepoLens. We're committed to transparency about what works, what doesn't, and what we're working on.
 
 **Last Updated:** December 2026  
-**Version:** 1.19.2
+**Version:** 1.20.0
 
 ## Review follow-ups (fixed in 1.19.2)
 
@@ -28,6 +28,10 @@ Still open (not built in 1.19.1):
 
 - No Rust import graph. `ask` "where is X handled" matches file and module names only.
 - Python and C# library packages can still be labeled "Application module".
+
+## Go packages next to a cmd tool (fixed in 1.20.0)
+
+A Go module that also contains `cmd/` (grpc-go `29455c7`, `cmd/protoc-gen-go-grpc`) was a command-line interface, and nested packages with no keyword (`balancer/rls`, `internal/transport`) were "Application module". They are "Go library package". `package main` under `cmd/` stays "Go command (package main)". A directory named `router` is an API route pattern only on a web stack. grpc-go's `internal/xds/httpfilter/router` is not an HTTP API. The repository can still be described as a command-line interface when `cmd/` is present. Python and C# library packages can still say "Application module".
 - A NuGet `PackageReference` whose sources also sit in the repo (MediatR's `MediatR.Contracts`) is not an internal edge, so that project can look isolated.
 - A package workspace can still be told that a high orphan ratio is dead code, including files that only import third-party packages.
 - Onboarding can say "Standard toolchain" when the install command is already `cargo build`.
