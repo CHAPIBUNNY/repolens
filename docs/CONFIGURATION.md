@@ -71,6 +71,21 @@ slack:
     - drift
     - cycles
 
+# Custom JSON webhooks (optional, opt-in). The URL is an environment variable.
+# See docs/WEBHOOKS.md. schema repolens.webhook.v1.
+webhooks:
+  enabled: true
+  notifyOn: significant
+  significantThreshold: 10
+  timeoutMs: 10000              # 1000 to 30000
+  retries: 2                    # 0 to 3, extra attempts after the first
+  branches:
+    - main
+  events:
+    - publish
+    - drift
+    - cycles
+
 # File scanning configuration
 scan:
   include:
@@ -156,6 +171,13 @@ features:
 | `slack.significantThreshold` | number | No | Coverage-change percent for the `publish` event (default: `10`). Under `significant`, architecture drift is sent only for warning or critical drift, and new cycles are sent when the cycle count rose. |
 | `slack.branches` | array | No | Branch filter. Supports globs. Default: the branch being published. |
 | `slack.events` | array | No | `publish`, `drift`, and/or `cycles`. Omitted means all three. |
+| `webhooks.enabled` | boolean | No | Opt-in JSON webhooks. Default: on when `REPOLENS_WEBHOOK_URL` or `REPOLENS_WEBHOOK_URLS` is set. `false` sends nothing. The URL is not a config field. |
+| `webhooks.notifyOn` | string | No | `always`, `significant`, or `never` (default: `significant`) |
+| `webhooks.significantThreshold` | number | No | Coverage-change percent for the `publish` event (default: `10`). Same drift and cycle rules as `slack`. |
+| `webhooks.branches` | array | No | Branch filter. Supports globs. Default: the branch being published. |
+| `webhooks.events` | array | No | `publish`, `drift`, and/or `cycles`. Omitted means all three. |
+| `webhooks.timeoutMs` | number | No | Per-attempt timeout in milliseconds. Integer from 1000 to 30000 (default: `10000`). |
+| `webhooks.retries` | number | No | Extra attempts after the first. Integer from 0 to 3 (default: `2`). Network errors, timeouts, and HTTP 408, 429, and 5xx are retried. |
 | `scan.include` | array | Yes | Glob patterns for files to scan. Absolute patterns are rejected. |
 | `scan.ignore` | array | Yes | Glob patterns to exclude. The key is `ignore`. `scan.exclude` is not a config field. Your patterns are always applied. |
 | `scan.include_dev_artifacts` | boolean | No | Default `false`. Snapshot directories (`__snapshots__`, `*.snap`), `sample`/`samples`, `example`/`examples`, `tutorial`/`tutorials`, `fixture`/`fixtures`/`__fixtures__`, `e2e-fixture`/`e2e-fixtures`, and `generated` are skipped (file count, orphans, type graph, onboarding priority, and entry-point flows). Set `true` to scan them. Patterns you put in `scan.ignore` still apply. |

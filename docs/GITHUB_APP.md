@@ -50,7 +50,7 @@ The process listens on `127.0.0.1` until you stop it. Set `REPOLENS_APP_HOST=0.0
 | Variable | Required to listen | Default |
 |---|---|---|
 | `REPOLENS_APP_ID` | yes | |
-| `REPOLENS_WEBHOOK_SECRET` | yes | |
+| `REPOLENS_WEBHOOK_SECRET` | yes | Inbound GitHub signature. Not `REPOLENS_OUTBOUND_WEBHOOK_SECRET`, which signs JSON notifications from `repolens publish`. |
 | `REPOLENS_APP_PRIVATE_KEY` | one of the two key vars | PEM text |
 | `REPOLENS_APP_PRIVATE_KEY_PATH` | one of the two key vars | path to the PEM file. Used when set |
 | `REPOLENS_APP_PORT` | no | `8787` |

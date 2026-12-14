@@ -7,6 +7,7 @@ import { detectConfigTypos } from "./core/config-schema.js";
 import { info } from "./utils/logger.js";
 import { forceCheckForUpdates } from "./utils/update-check.js";
 import { validateSlackWebhookUrl } from "./integrations/slack.js";
+import { webhookDoctorLine } from "./integrations/webhooks.js";
 
 const DETECTABLE_ROOTS = [
   "app",
@@ -275,16 +276,23 @@ export async function runDoctor(targetDir = process.cwd()) {
       }
     }
 
+    const webhookLine = webhookDoctorLine(cfg);
+    if (webhookLine) {
+      if (webhookLine.level === "ok") ok(webhookLine.message);
+      else warn(webhookLine.message);
+    }
+
     info("");
   }
 
   info("");
 
   const detectedRoots = await detectRepoRoots(repoRoot);
+  const configuredRoots = Array.isArray(cfg?.module_roots) && cfg.module_roots.length > 0;
 
   if (detectedRoots.length > 0) {
     ok(`Detected repo roots: ${detectedRoots.join(", ")}`);
-  } else {
+  } else if (!configuredRoots) {
     warn("No known repo roots detected (app/src/components/lib/hooks/store/pages)");
   }
 

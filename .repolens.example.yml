@@ -31,6 +31,14 @@ ai:
 # Docs by RepoLens badge on generated Markdown. Omit or set true to keep it.
 # branding: false
 
+# Custom JSON webhooks (optional). The URL is REPOLENS_WEBHOOK_URL, not this file.
+# webhooks:
+#   enabled: true
+#   notifyOn: significant
+#   timeoutMs: 10000
+#   retries: 2
+#   events: [publish, drift, cycles]
+
 # Documentation output configuration
 documentation:
   output_dir: ".repolens" # Where to write markdown files

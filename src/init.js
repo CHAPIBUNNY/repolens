@@ -364,6 +364,9 @@ jobs:
           GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
           DISCORD_WEBHOOK_URL: \${{ secrets.DISCORD_WEBHOOK_URL }}
           SLACK_WEBHOOK_URL: \${{ secrets.SLACK_WEBHOOK_URL }}
+          REPOLENS_WEBHOOK_URL: \${{ secrets.REPOLENS_WEBHOOK_URL }}
+          REPOLENS_WEBHOOK_URLS: \${{ secrets.REPOLENS_WEBHOOK_URLS }}
+          REPOLENS_OUTBOUND_WEBHOOK_SECRET: \${{ secrets.REPOLENS_OUTBOUND_WEBHOOK_SECRET }}
           # Option B: OpenAI / Anthropic / Google (comment out Option A, uncomment below)
           # REPOLENS_AI_API_KEY: \${{ secrets.REPOLENS_AI_API_KEY }}
           # REPOLENS_AI_PROVIDER: openai_compatible  # or: anthropic, google
@@ -398,6 +401,11 @@ CONFLUENCE_PARENT_PAGE_ID=
 # Notifications (optional). Incoming webhook URLs. Do not commit real values.
 # DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/xxx/xxx
 # SLACK_WEBHOOK_URL=https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXX
+# Custom JSON webhooks. https only. The URL is never printed.
+# REPOLENS_WEBHOOK_SECRET is the GitHub App secret, not this one.
+# REPOLENS_WEBHOOK_URL=https://example.com/hooks/repolens
+# REPOLENS_WEBHOOK_URLS=https://example.com/a,https://example.com/b
+# REPOLENS_OUTBOUND_WEBHOOK_SECRET=
 `;
 
 const DEFAULT_REPOLENS_README = `# RepoLens Documentation
@@ -437,6 +445,10 @@ Obsidian writes notes into a folder in a local vault. Set \`obsidian.vault\` in 
 ### Slack notifications
 
 Optional. Set \`SLACK_WEBHOOK_URL\` to an https Slack incoming webhook (\`hooks.slack.com/services/...\`). RepoLens never prints that URL. \`slack.events\` in \`.repolens.yml\` chooses \`publish\`, \`drift\`, and \`cycles\`. Nothing is sent until the variable is set.
+
+### Custom webhooks
+
+Optional JSON POST. Set \`REPOLENS_WEBHOOK_URL\` or comma-separated \`REPOLENS_WEBHOOK_URLS\` (https, no credentials in the URL). RepoLens never prints those URLs. \`REPOLENS_OUTBOUND_WEBHOOK_SECRET\` adds an \`X-Repolens-Signature-256\` HMAC of the raw body. That is not \`REPOLENS_WEBHOOK_SECRET\`, which \`repolens app\` uses. \`webhooks.events\` chooses \`publish\`, \`drift\`, and \`cycles\`. The body schema is \`repolens.webhook.v1\`. See docs/WEBHOOKS.md.
 
 ### Confluence Publishing
 
@@ -1296,6 +1308,22 @@ async function runInteractiveWizard(repoRoot) {
       githubSecretsNeeded.push("SLACK_WEBHOOK_URL");
     }
 
+    // 9. Custom JSON webhooks (opt-in)
+    info("\n🔔 Custom Webhooks");
+    const enableWebhooks = (await ask("   Enable custom JSON webhooks? (y/N): ")).trim().toLowerCase() === "y";
+
+    if (enableWebhooks) {
+      info("   HTTPS only. The URL is stored in .env and is not printed back.");
+      info("   REPOLENS_WEBHOOK_SECRET is the GitHub App secret. Signatures use REPOLENS_OUTBOUND_WEBHOOK_SECRET.");
+      const webhookUrl = (await ask("   REPOLENS_WEBHOOK_URL (leave blank to skip): ")).trim() || null;
+      const webhookUrls = (await ask("   REPOLENS_WEBHOOK_URLS, comma-separated (optional): ")).trim() || null;
+      const webhookSecret = (await ask("   REPOLENS_OUTBOUND_WEBHOOK_SECRET (optional): ")).trim() || null;
+      if (webhookUrl || webhookUrls || webhookSecret) {
+        credentials.webhooks = { url: webhookUrl, urls: webhookUrls, secret: webhookSecret };
+      }
+      githubSecretsNeeded.push("REPOLENS_WEBHOOK_URL", "REPOLENS_OUTBOUND_WEBHOOK_SECRET");
+    }
+
     // Summary
     info("\n" + "═".repeat(60));
     info("📋 Configuration Summary");
@@ -1307,6 +1335,7 @@ async function runInteractiveWizard(repoRoot) {
     info(`   Branches:   ${branches.join(", ")}`);
     info(`   Discord:    ${enableDiscord ? "Enabled" : "Disabled"}`);
     info(`   Slack:      ${enableSlack ? "Enabled" : "Disabled"}`);
+    info(`   Webhooks:   ${enableWebhooks ? "Enabled" : "Disabled"}`);
 
     // GitHub secrets summary
     const uniqueSecrets = [...new Set(githubSecretsNeeded)];
@@ -1314,7 +1343,14 @@ async function runInteractiveWizard(repoRoot) {
       info("\n📌 GitHub Actions Secrets Required:");
       info("   Add these at: https://github.com/YOUR_ORG/YOUR_REPO/settings/secrets/actions");
       for (const secret of uniqueSecrets) {
-        const status = credentials[secret.toLowerCase().split("_")[0]] ? "✓" : "○";
+        const known = {
+          SLACK_WEBHOOK_URL: Boolean(credentials.slack),
+          DISCORD_WEBHOOK_URL: Boolean(credentials.discord),
+          REPOLENS_WEBHOOK_URL: Boolean(credentials.webhooks?.url),
+          REPOLENS_WEBHOOK_URLS: Boolean(credentials.webhooks?.urls),
+          REPOLENS_OUTBOUND_WEBHOOK_SECRET: Boolean(credentials.webhooks?.secret),
+        };
+        const status = (secret in known ? known[secret] : Boolean(credentials[secret.toLowerCase().split("_")[0]])) ? "✓" : "○";
         info(`   ${status} ${secret}`);
       }
     }
@@ -1337,6 +1373,7 @@ async function runInteractiveWizard(repoRoot) {
       branches, 
       enableDiscord,
       enableSlack,
+      enableWebhooks,
       credentials,
       githubSecretsNeeded: uniqueSecrets,
       obsidian,
@@ -1418,6 +1455,21 @@ function buildWizardConfig(answers) {
     lines.push(`  enabled: true`);
     lines.push(`  notifyOn: significant`);
     lines.push(`  significantThreshold: 10`);
+    lines.push(`  events:`);
+    lines.push(`    - publish`);
+    lines.push(`    - drift`);
+    lines.push(`    - cycles`);
+  }
+
+  if (answers.enableWebhooks) {
+    lines.push(``);
+    lines.push(`# URL and HMAC secret come from the environment, not this file.`);
+    lines.push(`webhooks:`);
+    lines.push(`  enabled: true`);
+    lines.push(`  notifyOn: significant`);
+    lines.push(`  significantThreshold: 10`);
+    lines.push(`  timeoutMs: 10000`);
+    lines.push(`  retries: 2`);
     lines.push(`  events:`);
     lines.push(`    - publish`);
     lines.push(`    - drift`);
@@ -1535,6 +1587,14 @@ function buildEnvFromCredentials(credentials) {
   if (credentials.slack) {
     lines.push("# Slack Notifications");
     lines.push(`SLACK_WEBHOOK_URL=${credentials.slack.webhookUrl}`);
+    lines.push("");
+  }
+
+  if (credentials.webhooks) {
+    lines.push("# Custom JSON webhooks. Do not commit real values.");
+    if (credentials.webhooks.url) lines.push(`REPOLENS_WEBHOOK_URL=${credentials.webhooks.url}`);
+    if (credentials.webhooks.urls) lines.push(`REPOLENS_WEBHOOK_URLS=${credentials.webhooks.urls}`);
+    if (credentials.webhooks.secret) lines.push(`REPOLENS_OUTBOUND_WEBHOOK_SECRET=${credentials.webhooks.secret}`);
     lines.push("");
   }
   
@@ -1733,7 +1793,7 @@ NOTION_VERSION=2022-06-28
     info("     ── Or: OpenAI / Anthropic / Google ──");
     info("     REPOLENS_AI_ENABLED=true");
     info("     REPOLENS_AI_API_KEY=sk-...");
-    info("     See AI.md for full guide: https://github.com/CHAPIBUNNY/repolens/blob/main/AI.md");
+    info("     See docs/AI.md for full guide: https://github.com/CHAPIBUNNY/repolens/blob/main/docs/AI.md");
     info("  4. For GitHub Actions, add these repository secrets:");
     info("     - NOTION_TOKEN");
     info("     - NOTION_PARENT_PAGE_ID");
@@ -1753,7 +1813,7 @@ NOTION_VERSION=2022-06-28
       info("     \u2500\u2500 Or: OpenAI / Anthropic / Google \u2500\u2500");
       info("     REPOLENS_AI_ENABLED=true");
       info("     REPOLENS_AI_API_KEY=sk-...");
-      info("     See: https://github.com/CHAPIBUNNY/repolens/blob/main/AI.md");
+      info("     See: https://github.com/CHAPIBUNNY/repolens/blob/main/docs/AI.md");
     }
     info(`  ${hasGitHubToken ? "3" : "4"}. Run '${publishCmd}' to test locally`);
     info(`  ${hasGitHubToken ? "4" : "5"}. Commit the generated files`);

@@ -1027,8 +1027,9 @@ export async function scanRepo(cfg) {
   // Extract repository metadata (pass files for language detection)
   const metadata = await extractRepoMetadata(repoRoot, files);
   // Nested packages in a Go library are library packages. A `package main`
-  // command stays a command. An application keeps keyword labels
-  // ("Application module") for its non-main packages.
+  // command stays a command. An application keeps keyword labels. The catalog
+  // still calls a non-main Go package with no keyword "Go library package",
+  // not "Application module", including when cmd/ makes the repo a CLI.
   if (metadata.projectKind === "library") {
     for (const mod of modules) {
       if (mod.goPackage && !mod.goMain) mod.goLibrary = true;

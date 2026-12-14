@@ -15,7 +15,7 @@
 RepoLens is an AI-assisted documentation intelligence system that generates architecture documentation for both technical and non-technical audiences. It analyzes codebases, infers business context and data flows, and creates audience-aware documentation using optional AI enhancement. It operates autonomously via GitHub Actions and can be triggered locally.
 
 **npm Package:** `@chappibunny/repolens`  
-**Version:** 1.19.2  
+**Version:** 1.20.0  
 **Status:** Production-ready, stable (v1.0+ with semver guarantees)  
 **License:** MIT  
 **Repository:** https://github.com/CHAPIBUNNY/repolens  
@@ -220,6 +220,7 @@ scripts/                  # Helper scripts
 - **Obsidian**: Local vault folder only. YAML frontmatter, wikilinks, index note `RepoLens.md`, idempotent writes, path containment. No credentials and no network. Wikilink scan is linear: label ≤500 chars with no brackets or newlines, target ≤2048 chars with no parentheses or whitespace
 - **Discord**: Rich embed notifications via webhooks (publish metrics, coverage stats)
 - **Slack**: Opt-in incoming webhook (`SLACK_WEBHOOK_URL`, never logged) for publish, architecture drift, and new cycles
+- **Custom webhooks**: Opt-in JSON POST (`REPOLENS_WEBHOOK_URL` or `REPOLENS_WEBHOOK_URLS`, never logged). Optional HMAC `REPOLENS_OUTBOUND_WEBHOOK_SECRET` (`X-Repolens-Signature-256`). Schema `repolens.webhook.v1`. Not `REPOLENS_WEBHOOK_SECRET` (GitHub App)
 - **Numbered set**: `publish` always writes `00-executive-summary.md` … `16-code-health.md` via `writeDocumentSet`, separate from the Markdown publisher's names
 
 ### Business Domain Inference
@@ -344,7 +345,7 @@ scripts/                  # Helper scripts
    - **Markdown**: Snake_case files in `.repolens/` (also when `notion` is not listed)
    - **Obsidian**: Notes inside `obsidian.vault` / `obsidian.folder` when `obsidian` is listed
    - **Numbered files**: `00-` … `16-` in `documentation.output_dir` (default `.repolens/`) on every publish
-4. **Notify**: Discord webhook, and Slack when `SLACK_WEBHOOK_URL` is set (publish, drift, new cycles)
+4. **Notify**: Discord webhook, Slack when `SLACK_WEBHOOK_URL` is set, and custom JSON webhooks when `REPOLENS_WEBHOOK_URL` or `REPOLENS_WEBHOOK_URLS` is set (publish, drift, new cycles)
 5. **Deliver**: Optionally post PR comments with diffs
 
 ## CI/CD Workflows
@@ -354,7 +355,7 @@ scripts/                  # Helper scripts
 - **Jobs**: `security`, `test` (Node 22), then `publish` (`needs` both). The publish job uses `contents: write` because wiki pushes use that token
 - **Install**: `npm ci` against the committed lockfile
 - **Run**: `node bin/repolens.js publish` (this repository's own workflow uses local code)
-- **Env**: Notion, Confluence, Discord, Slack, and AI secrets from GitHub Actions secrets
+- **Env**: Notion, Confluence, Discord, Slack, custom webhook, and AI secrets from GitHub Actions secrets
 
 ### Tests (`.github/workflows/test.yml`)
 - **Trigger**: Pull requests, and pushes to every branch. `repolens.yml` also runs the suite on `main` before publish
@@ -482,6 +483,12 @@ initTelemetry(); // Only activates if REPOLENS_TELEMETRY_ENABLED=true
 
 ### Slack (optional, opt-in)
 - `SLACK_WEBHOOK_URL` - Incoming webhook (`https://hooks.slack.com/services/...`). Never log this value. `slack.events` in `.repolens.yml` selects `publish`, `drift`, and `cycles`
+
+### Custom webhooks (optional, opt-in)
+- `REPOLENS_WEBHOOK_URL` - One https URL. Never log this value
+- `REPOLENS_WEBHOOK_URLS` - Extra https URLs, comma-separated. Never log these values
+- `REPOLENS_OUTBOUND_WEBHOOK_SECRET` - HMAC for `X-Repolens-Signature-256`. Not `REPOLENS_WEBHOOK_SECRET`
+- `webhooks.events` in `.repolens.yml` selects `publish`, `drift`, and `cycles`. `timeoutMs` is 1000 to 30000 (default 10000). `retries` is 0 to 3 (default 2). Schema `repolens.webhook.v1`. See docs/WEBHOOKS.md
 
 ### GitHub Wiki (optional)
 - `GITHUB_TOKEN` - Personal access token or Actions token (requires repo scope)

@@ -2,6 +2,47 @@
 
 All notable changes to RepoLens will be documented in this file.
 
+## 1.20.0 (2026-12-14)
+
+Opt-in custom JSON webhooks, dependency updates, and a docs correction for the AI token default. `configVersion` stays 1.
+
+### Custom webhooks
+
+- `REPOLENS_WEBHOOK_URL` and comma-separated `REPOLENS_WEBHOOK_URLS` opt in to a JSON POST (`https` only, no credentials in the URL). Nothing is sent when both are unset or `webhooks.enabled` is `false`. The URL is never logged. Error text that contains it is redacted before it is written. Redirects are not followed.
+- Optional `webhooks` config on schema v1: `enabled`, `notifyOn` (`always`, `significant`, `never`), `significantThreshold`, `branches`, `events` (`publish`, `drift`, `cycles`), `timeoutMs` (integer 1000 to 30000, default 10000), and `retries` (integer 0 to 3, default 2). An omitted `events` list means all three. `retries` counts extra attempts after the first. Network errors, timeouts, and HTTP 408, 429, 500, 502, 503, and 504 are retried. Other 4xx responses are not. Existing configs keep working. `configVersion` stays 1. `webhooks.url` and `webhooks.secret` are rejected so the URL and secret are not stored in the file.
+- On `repolens publish`, event selection matches Slack: `publish` uses the coverage threshold, `drift` sends architecture drift since the baseline (warning or critical when `notifyOn` is `significant`), and `cycles` sends when the cycle count rose.
+- Optional HMAC-SHA256 of the raw body in `X-Repolens-Signature-256` (`sha256=<hex>`), from `REPOLENS_OUTBOUND_WEBHOOK_SECRET`. That variable is not `REPOLENS_WEBHOOK_SECRET`, which `repolens app` uses for GitHub's inbound signature. The payload schema is `repolens.webhook.v1` (`schemaVersion` 1). Receivers should verify the signature against the raw body.
+- `repolens init` can write the `webhooks` block and the environment variables. `repolens doctor` reports how many URLs are set and whether they are signed, and does not print them. `repolens publish --help` documents the opt-in. The field list is in [docs/WEBHOOKS.md](docs/WEBHOOKS.md).
+
+### Fixes
+
+- A non-main Go package with no keyword label is "Go library package", including nested packages in a module that also has `cmd/` (grpc-go `balancer/rls`). It is not "Application module". `package main` under `cmd/` stays "Go command (package main)". A keyword such as "Shared utilities" still wins.
+- A directory named `router` is an API route pattern only when the project is a web stack, same as `controllers`. grpc-go `internal/xds/httpfilter/router` is not listed as HTTP endpoints. A JavaScript `src/router` still is.
+- `repolens doctor` no longer warns that `app/src/components/lib/hooks/store/pages` are missing when `module_roots` is already set and the scan matches files. Python, Go, and `packages/` layouts were getting that warning after a successful `init --quick`.
+- `repolens init` points at `docs/AI.md`. The old link was `AI.md` at the repository root, which is not a file.
+
+### Dependencies
+
+- `@sentry/node` 11.27.0 (optional). Supersedes Dependabot #82, which proposed 11.24.0.
+- `js-yaml` 5.6.0.
+- `npm audit` and `npm audit --omit=dev` report no unwaived vulnerabilities. The `braces` and `picomatch` waivers in `scripts/audit-waivers.json` are unchanged: no patched release is published.
+
+### Docs
+
+- `REPOLENS_AI_MAX_TOKENS` defaults to 4000 when the environment variable and `ai.max_tokens` are both unset (`src/ai/provider.js`). [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) had said 2000.
+
+### Hands-on
+
+`node bin/repolens.js` on shallow clones. Wall time is `CI=1` `demo`. Detail is in [gap-tests/2026-12-14.md](gap-tests/2026-12-14.md).
+
+| Repo | SHA | Result |
+|------|-----|--------|
+| vitejs/vite | `60244e1` | pnpm workspace, 83 packages. 87 modules, 1496 files, 50 cycles (46 type-only). `config.ts` and `build.ts` import each other. Demo total 4.8s. |
+| django/django | `56b3b1b` | Python and JavaScript. 239 modules, 2976 files, 36 cycles (45 deferred). `django/core/checks/__init__.py` imports `async_checks`, which imports the package. Demo total 4.6s. |
+| grpc/grpc-go | `29455c7` | Go. 270 modules, 1016 files, 1267 edges, 0 cycles. Hubs include `grpclog` (90) and the root package (88). Demo total 1.7s. Nested packages were "Application module" because `cmd/` made the repo a CLI. They are "Go library package" after this release. `internal/xds/httpfilter/router` is no longer an API route pattern. |
+
+`ask --json` is still `{question, answer, citations, mode}`. `doctor` exits 2 with no config and passes after `init --quick`. `publish --config` completed with no webhook sent.
+
 ## 1.19.2 (2026-12-09)
 
 Follow-up fixes from the review of 1.19.1. `configVersion` stays 1.

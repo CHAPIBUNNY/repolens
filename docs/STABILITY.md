@@ -139,6 +139,14 @@ outputs:
 | `slack.significantThreshold` | number | 0–100, coverage threshold for the publish event |
 | `slack.branches` | string[] | Branch filter for Slack |
 | `slack.events` | string[] | `"publish"`, `"drift"`, and/or `"cycles"`. Omitted means all three |
+| `webhooks` | object | Generic JSON POST notifications. Optional. Added in 1.20.0. Existing configs keep working. The URL is not stored here |
+| `webhooks.enabled` | boolean | `false` sends nothing. Otherwise on when `REPOLENS_WEBHOOK_URL` or `REPOLENS_WEBHOOK_URLS` is set |
+| `webhooks.notifyOn` | string | `"always"`, `"significant"`, or `"never"` |
+| `webhooks.significantThreshold` | number | 0 to 100, coverage threshold for the publish event |
+| `webhooks.branches` | string[] | Branch filter |
+| `webhooks.events` | string[] | `"publish"`, `"drift"`, and/or `"cycles"`. Omitted means all three |
+| `webhooks.timeoutMs` | number | Integer 1000 to 30000. Per-attempt timeout. Default 10000 |
+| `webhooks.retries` | number | Integer 0 to 3. Extra attempts after the first. Default 2 |
 | `features` | object | Feature flags (boolean values) |
 | `branding` | boolean or object | Docs badge. Default on. `false` or `{ badge: false }` disables it |
 | `ai` | object | AI configuration |
@@ -268,6 +276,9 @@ hooks: {
 | `CONFLUENCE_PARENT_PAGE_ID` | Confluence nesting. `doctor` warns when it is unset. Publish still runs and creates pages at the space root |
 | `DISCORD_WEBHOOK_URL` | Discord notifications |
 | `SLACK_WEBHOOK_URL` | Slack incoming-webhook notifications (`publish`, architecture drift, new cycles). The value is never logged |
+| `REPOLENS_WEBHOOK_URL` | One custom JSON webhook (`https`). The value is never logged. See [WEBHOOKS.md](WEBHOOKS.md) |
+| `REPOLENS_WEBHOOK_URLS` | Extra custom webhook URLs, comma-separated. The values are never logged |
+| `REPOLENS_OUTBOUND_WEBHOOK_SECRET` | HMAC secret for `X-Repolens-Signature-256`. Not `REPOLENS_WEBHOOK_SECRET` |
 
 ### AI
 

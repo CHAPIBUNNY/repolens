@@ -59,6 +59,7 @@ describe("2026-12-09 gap test regressions", () => {
         modules: [
           { key: "pkg/app/daemon", fileCount: 2 },
           { key: "pkg/gui/controllers", fileCount: 62 },
+          { key: "internal/xds/httpfilter/router", fileCount: 4 },
         ],
         api: [],
         pages: [],
@@ -95,6 +96,19 @@ describe("2026-12-09 gap test regressions", () => {
       { nodes: [], edges: [], cycles: [], externalDeps: [], stats: { cycles: 0, totalEdges: 0 } },
     );
     expect(api.patterns.some((pattern) => pattern.startsWith("API route pattern"))).toBe(true);
+
+    const jsRouter = buildAIContext(
+      {
+        filesCount: 1,
+        modules: [{ key: "src/router/index.js", fileCount: 2 }],
+        api: [],
+        pages: [],
+        metadata: { languages: new Set(["JavaScript"]), frameworks: [], projectKind: "library" },
+      },
+      { project: { name: "web" } },
+      { nodes: [], edges: [], cycles: [], externalDeps: [], stats: { cycles: 0, totalEdges: 0 } },
+    );
+    expect(jsRouter.patterns.some((pattern) => pattern.startsWith("API route pattern"))).toBe(true);
   });
 
   it("does not call a library shared infrastructure when only tests import it", () => {

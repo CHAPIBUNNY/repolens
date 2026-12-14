@@ -360,6 +360,70 @@ export function validateConfig(config) {
     }
   }
 
+  // Validate custom webhook configuration (optional, opt-in notifications).
+  // The URL and HMAC secret stay in environment variables, never in this file.
+  if (config.webhooks !== undefined) {
+    if (typeof config.webhooks !== "object" || Array.isArray(config.webhooks)) {
+      errors.push("webhooks must be an object");
+    } else {
+      if (config.webhooks.url !== undefined || config.webhooks.urls !== undefined) {
+        errors.push("webhooks.url is not allowed. Set REPOLENS_WEBHOOK_URL or REPOLENS_WEBHOOK_URLS. The URL is not stored in .repolens.yml.");
+      }
+      if (config.webhooks.secret !== undefined) {
+        errors.push("webhooks.secret is not allowed. Set REPOLENS_OUTBOUND_WEBHOOK_SECRET. The secret is not stored in .repolens.yml.");
+      }
+      if (config.webhooks.notifyOn !== undefined) {
+        const validOptions = ["always", "significant", "never"];
+        if (!validOptions.includes(config.webhooks.notifyOn)) {
+          errors.push(`webhooks.notifyOn must be one of: ${validOptions.join(", ")}`);
+        }
+      }
+      if (config.webhooks.significantThreshold !== undefined) {
+        if (typeof config.webhooks.significantThreshold !== "number") {
+          errors.push("webhooks.significantThreshold must be a number");
+        } else if (config.webhooks.significantThreshold < 0 || config.webhooks.significantThreshold > 100) {
+          errors.push("webhooks.significantThreshold must be between 0 and 100");
+        }
+      }
+      if (config.webhooks.branches !== undefined) {
+        if (!Array.isArray(config.webhooks.branches)) {
+          errors.push("webhooks.branches must be an array");
+        } else {
+          config.webhooks.branches.forEach((branch, idx) => {
+            if (typeof branch !== "string") {
+              errors.push(`webhooks.branches[${idx}] must be a string`);
+            }
+          });
+        }
+      }
+      if (config.webhooks.enabled !== undefined && typeof config.webhooks.enabled !== "boolean") {
+        errors.push("webhooks.enabled must be a boolean");
+      }
+      if (config.webhooks.events !== undefined) {
+        const validEvents = ["publish", "drift", "cycles"];
+        if (!Array.isArray(config.webhooks.events)) {
+          errors.push("webhooks.events must be an array");
+        } else {
+          config.webhooks.events.forEach((event, idx) => {
+            if (!validEvents.includes(event)) {
+              errors.push(`webhooks.events[${idx}] must be one of: ${validEvents.join(", ")}`);
+            }
+          });
+        }
+      }
+      if (config.webhooks.timeoutMs !== undefined) {
+        if (!Number.isInteger(config.webhooks.timeoutMs) || config.webhooks.timeoutMs < 1000 || config.webhooks.timeoutMs > 30000) {
+          errors.push("webhooks.timeoutMs must be an integer from 1000 to 30000");
+        }
+      }
+      if (config.webhooks.retries !== undefined) {
+        if (!Number.isInteger(config.webhooks.retries) || config.webhooks.retries < 0 || config.webhooks.retries > 3) {
+          errors.push("webhooks.retries must be an integer from 0 to 3");
+        }
+      }
+    }
+  }
+
   // Validate feature flags (optional)
   if (config.features !== undefined) {
     if (typeof config.features !== "object" || Array.isArray(config.features)) {
@@ -494,6 +558,7 @@ const VALID_CONFIG_KEYS = [
   "obsidian",
   "discord",
   "slack",
+  "webhooks",
   "features",
   "ai",
   "documentation",

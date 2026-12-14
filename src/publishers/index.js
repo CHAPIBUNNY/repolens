@@ -15,6 +15,7 @@ import {
   shouldNotify,
 } from "../integrations/discord.js";
 import { notifySlackOnPublish, redactSlackError } from "../integrations/slack.js";
+import { notifyWebhooksOnPublish, redactWebhookError, collectWebhookUrls } from "../integrations/webhooks.js";
 import path from "node:path";
 
 function hasNotionSecrets() {
@@ -237,7 +238,8 @@ export async function publishDocs(cfg, renderedPages, scanResult, pluginManager 
     }
 
     const drift = analysis?.drift || null;
-    await notifySlackOnPublish(cfg, {
+    const notificationContext = {
+      project: cfg.project?.name,
       branch: currentBranch,
       commitSha: process.env.GITHUB_SHA || process.env.CI_COMMIT_SHA,
       commitMessage: process.env.GITHUB_EVENT_NAME === "push"
@@ -252,9 +254,14 @@ export async function publishDocs(cfg, renderedPages, scanResult, pluginManager 
       baselineCycleCount: drift?.hasBaseline ? drift.baselineCycleCount : undefined,
       cycleCount: drift?.hasBaseline ? drift.cycleCount : undefined,
       cycles: analysis?.cycles,
-    });
+    };
+    await notifySlackOnPublish(cfg, notificationContext);
+    await notifyWebhooksOnPublish(cfg, notificationContext);
   } catch (err) {
-    const safe = redactSlackError(redactSlackError(err.message, process.env.SLACK_WEBHOOK_URL), process.env.DISCORD_WEBHOOK_URL);
+    const safe = redactWebhookError(
+      redactSlackError(redactSlackError(err.message, process.env.SLACK_WEBHOOK_URL), process.env.DISCORD_WEBHOOK_URL),
+      { urls: collectWebhookUrls(), secret: process.env.REPOLENS_OUTBOUND_WEBHOOK_SECRET },
+    );
     warn(`Failed to send notifications: ${safe}`);
     // Don't fail the whole publish if notifications fail
   }

@@ -19,7 +19,7 @@ RepoLens follows semantic versioning. Security updates are provided for:
 | 1.x     | :white_check_mark: |
 | < 1.0   | :x:                |
 
-**Note**: The supported line is the current 1.x release (1.19.2). Security fixes ship on that line. 0.x releases are not supported. The MCP server refuses paths outside the workspace and does not call the network in deterministic mode. The GitHub Action passes inputs as environment variables and checks them before building the `npx` argument list. `repolens doctor`, `demo`, and `publish` refuse a scan that matches 0 files (exit 2) so an empty or wrong-language config does not look like a successful run. `watch` exits 2 when `module_roots` are missing or `scan.include` matches no files. `--target` must be an existing directory. `publish --strict` refuses to continue when a configured publisher is missing credentials.
+**Note**: The supported line is the current 1.x release (1.20.0). Security fixes ship on that line. 0.x releases are not supported. The MCP server refuses paths outside the workspace and does not call the network in deterministic mode. The GitHub Action passes inputs as environment variables and checks them before building the `npx` argument list. `repolens doctor`, `demo`, and `publish` refuse a scan that matches 0 files (exit 2) so an empty or wrong-language config does not look like a successful run. `watch` exits 2 when `module_roots` are missing or `scan.include` matches no files. `--target` must be an existing directory. `publish --strict` refuses to continue when a configured publisher is missing credentials.
 
 `repolens ask` and the MCP `ask` tool are deterministic by default and make no network call. When AI is explicitly enabled (`repolens ask --ai`, or MCP `ask` with `deterministic: false`, and `REPOLENS_AI_ENABLED=true` plus a provider key), the provider receives the question and graph facts only: modules, import edges, cycles, hubs, orphans, and health scores. Source file contents are not sent. Question text is part of that model prompt and is not included in telemetry. `repolens comment` sends the same kind of graph-only prompt, and only for edges in the diff, when `--ai` or `REPOLENS_COMMENT_AI=true` is set with AI enabled. `repolens badge` does not call a provider. Do not put secrets in an ask question.
 
@@ -124,7 +124,9 @@ RepoLens implements defense-in-depth security:
 2. **Secrets Scanning**: Detects hardcoded credentials
 3. **Test Suite**: Vitest, including security fuzzing (`npm test`)
 
-**GitHub App webhook** (`repolens app`): the body is verified with `X-Hub-Signature-256` before it is parsed. The manifest permissions are checks write, pull requests write, contents read, and metadata read. The private key and webhook secret are environment variables, not files in this repository. Installation tokens are stripped from git error text. CI does not set those variables.
+**GitHub App webhook** (`repolens app`): the body is verified with `X-Hub-Signature-256` before it is parsed. The manifest permissions are checks write, pull requests write, contents read, and metadata read. The private key and webhook secret are environment variables, not files in this repository. Installation tokens are stripped from git error text. CI does not set those variables. `REPOLENS_WEBHOOK_SECRET` is only that inbound check. It does not sign outbound notifications.
+
+**Outbound webhooks** (`repolens publish`): `REPOLENS_WEBHOOK_URL` and `REPOLENS_WEBHOOK_URLS` must be `https` and must not contain a username or password. Redirects are not followed. The URL and `REPOLENS_OUTBOUND_WEBHOOK_SECRET` are never logged, and error text that contains them is redacted. When the secret is set, the raw body is signed with HMAC-SHA256 in `X-Repolens-Signature-256`. `.repolens.yml` rejects `webhooks.url` and `webhooks.secret`. Timeout and retry counts are capped (30s, 3 retries).
 
 **Workflow Hardening**:
 ```yaml
@@ -166,6 +168,7 @@ uses: actions/checkout@v4
 | **Circular DoS** | Low | Depth limits + try/catch guards | ✅ Active |
 | **Polynomial ReDoS** | Low | Route parameters and route-group labels are linear scans, not lazy `.*?` regexes | ✅ Active |
 | **Forged GitHub webhook** | High | `repolens app` rejects a body whose `X-Hub-Signature-256` does not match `REPOLENS_WEBHOOK_SECRET` | ✅ Active |
+| **Outbound webhook leakage** | High | Publish webhooks redact the URL and `REPOLENS_OUTBOUND_WEBHOOK_SECRET`. The config file cannot store either | ✅ Active |
 | **Type Confusion** | Low | Type checking + validation | ✅ Active |
 
 ### Attack Scenarios (Prevented)

@@ -34,6 +34,16 @@ Opt-in. Nothing is sent until this variable is set. RepoLens never prints the va
 
 `slack` in `.repolens.yml` chooses the policy. `events` may list `publish`, `drift`, and `cycles`. See [CONFIGURATION.md](CONFIGURATION.md).
 
+## Custom webhooks
+
+Opt-in JSON POST. Nothing is sent until a URL is set. RepoLens never prints the URL or the HMAC secret, and error text that contains either is redacted. The payload schema is `repolens.webhook.v1`. See [WEBHOOKS.md](WEBHOOKS.md).
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `REPOLENS_WEBHOOK_URL` | No | One `https` URL. No username or password in the URL. |
+| `REPOLENS_WEBHOOK_URLS` | No | Extra `https` URLs, comma-separated |
+| `REPOLENS_OUTBOUND_WEBHOOK_SECRET` | No | HMAC-SHA256 secret for `X-Repolens-Signature-256`. This is not `REPOLENS_WEBHOOK_SECRET` (that one verifies GitHub App deliveries). |
+
 ## Obsidian Publisher
 
 Obsidian publishing does not use environment variables. Set `obsidian.vault` and an optional `obsidian.folder` in `.repolens.yml`. RepoLens only writes files inside that vault.
@@ -56,7 +66,7 @@ Obsidian publishing does not use environment variables. Set `obsidian.vault` and
 | `REPOLENS_AI_BASE_URL` | No | API base URL (auto-set per provider; override for custom endpoints) |
 | `REPOLENS_AI_MODEL` | No | Model name (e.g., `gpt-5-mini`, `gpt-4o-mini`, `claude-sonnet-4-20250514`) |
 | `REPOLENS_AI_TEMPERATURE` | No | Generation temperature (omitted by default for GPT-5 compatibility) |
-| `REPOLENS_AI_MAX_TOKENS` | No | Max completion tokens per request (default: `2000`) |
+| `REPOLENS_AI_MAX_TOKENS` | No | Max completion tokens per request (default: `4000` when unset and `ai.max_tokens` is unset) |
 
 ### AI Presets (Quick Setup)
 
@@ -107,7 +117,7 @@ The webhook is self-hosted. None of these are CI secrets. See [GITHUB_APP.md](GI
 | Variable | Required | Description |
 |----------|----------|-------------|
 | `REPOLENS_APP_ID` | Yes, to listen | GitHub App ID |
-| `REPOLENS_WEBHOOK_SECRET` | Yes, to listen | Verifies `X-Hub-Signature-256` |
+| `REPOLENS_WEBHOOK_SECRET` | Yes, to listen | Verifies `X-Hub-Signature-256` on GitHub deliveries. Not the outbound webhook secret (`REPOLENS_OUTBOUND_WEBHOOK_SECRET`). |
 | `REPOLENS_APP_PRIVATE_KEY` | One of the key vars | PEM text. A literal `\n` becomes a newline |
 | `REPOLENS_APP_PRIVATE_KEY_PATH` | One of the key vars | Path to the PEM file. Used when set |
 | `REPOLENS_APP_PORT` | No | Listen port (default `8787`) |

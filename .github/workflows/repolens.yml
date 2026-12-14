@@ -101,6 +101,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          REPOLENS_WEBHOOK_URL: ${{ secrets.REPOLENS_WEBHOOK_URL }}
+          REPOLENS_WEBHOOK_URLS: ${{ secrets.REPOLENS_WEBHOOK_URLS }}
+          REPOLENS_OUTBOUND_WEBHOOK_SECRET: ${{ secrets.REPOLENS_OUTBOUND_WEBHOOK_SECRET }}
           REPOLENS_AI_ENABLED: true
           REPOLENS_AI_API_KEY: ${{ secrets.REPOLENS_AI_API_KEY }}
           REPOLENS_AI_BASE_URL: https://api.openai.com/v1
