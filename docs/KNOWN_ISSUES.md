@@ -3,7 +3,14 @@
 This document tracks known issues, limitations, and edge cases in RepoLens. We're committed to transparency about what works, what doesn't, and what we're working on.
 
 **Last Updated:** December 2026  
-**Version:** 1.20.0
+**Version:** 1.20.1
+
+## Gap test 16 Dec 2026 (fixed in 1.20.1)
+
+- `repolens ask` names type-only and deferred cycles instead of saying there are none.
+- A JavaScript security scan says it does not cover other languages when those files are present.
+- A Go package stays "Go library package" when testdata files share that module (caddy `modules/caddyhttp`).
+- A `bin/` directory alone is not a command-line product. A few website scripts are not a second primary language. The empty type graph does not blame `scan.include` when the scan has no TypeScript.
 
 ## Review follow-ups (fixed in 1.19.2)
 

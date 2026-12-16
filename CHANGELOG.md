@@ -2,6 +2,32 @@
 
 All notable changes to RepoLens will be documented in this file.
 
+## 1.20.1 (2026-12-16)
+
+Honesty fixes from the 16 Dec 2026 gap test of published 1.20.0. `configVersion` stays 1. `ask --json` is still `{question, answer, citations, mode}`.
+
+### Fixes
+
+- `repolens ask` "what cycles are there?" names type-only and deferred cycles. It does not answer with only "The dependency graph lists no cycles" when those exist. On TanStack/query `cc65113` that is 39 type-only cycles. On python-attrs/attrs `baf2e06` that is one deferred cycle, `src/attr/setters.py` and `src/attr/_make.py`.
+- `where is src` cites packages under `src/` when the import graph was built (`src/attr`, `src/attrs`). On an unsupported language it still says the language is not supported.
+- A JavaScript security scan that also saw other languages says the result does not cover those languages. komoot/photon `aa0312e` scanned one website script and now says Java and Python were not scanned.
+- A Go package stays "Go library package" when testdata files are counted in that module. caddyserver/caddy `23ef0d1` `modules/caddyhttp` was "Application module" because PHP and JS testdata joined the parent folder.
+- A `bin/` directory alone is not a command-line product. lineofflight/frankfurter `771ae96` is a Roda app with helper scripts in `bin/`. The generated docs no longer call it a CLI.
+- A language with 3 or fewer files is not listed as a peer of a language with 40 or more. Photon's overview language row is Java. Two Python scripts and one JavaScript file in `website/` are not the product language.
+- The empty TypeScript type graph no longer tells a repository with no `.ts` or `.tsx` files to fix `scan.include`.
+
+### Hands-on
+
+Published `@chappibunny/repolens@1.20.0`, then this tree, on the same shallow clones. Detail is in [gap-tests/2026-12-16.md](gap-tests/2026-12-16.md).
+
+| Repo | SHA | After |
+|------|-----|-------|
+| TanStack/query | `cc65113` | `ask` names 39 type-only cycles |
+| python-attrs/attrs | `baf2e06` | `ask` names the deferred cycle. `where is src` cites `src/attr` and `src/attrs` |
+| caddyserver/caddy | `23ef0d1` | `modules/caddyhttp` is "Go library package" |
+| komoot/photon | `aa0312e` | Language row is Java. Security says Java and Python were not scanned |
+| lineofflight/frankfurter | `771ae96` | No command-line claim. Ruby is still unsupported for the import graph. Badge exits 2 |
+
 ## 1.20.0 (2026-12-14)
 
 Opt-in custom JSON webhooks, dependency updates, and a docs correction for the AI token default. `configVersion` stays 1.
