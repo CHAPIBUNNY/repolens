@@ -151,19 +151,6 @@ export function matchNodes(subject, facts) {
   const hubs = (facts.hubs || []).filter((hub) => normToken(hub.key) === wanted || normToken(hub.key).endsWith(`/${wanted}`));
   if (exact.length) return exact;
   if (partial.length) return partial.slice(0, 12);
-  // Unsupported languages keep the module search in noMatch, which also states
-  // that the language was not analyzed. A built graph can still name `src/attr`.
-  if (wanted.length >= 2 && facts?.coverage?.status !== "unsupported") {
-    const moduleHits = [];
-    for (const mod of facts.modules || []) {
-      const key = normToken(mod.key || "");
-      if (!key) continue;
-      if (key === wanted || key.endsWith(`/${wanted}`) || key.startsWith(`${wanted}/`)) {
-        moduleHits.push({ key: mod.key, file: mod.key, imports: [], importedBy: [], externalImports: [] });
-      }
-    }
-    if (moduleHits.length) return moduleHits.slice(0, 12);
-  }
   if (hubs.length) {
     return hubs.map((hub) => ({ key: hub.key, file: hub.key, imports: [], importedBy: [], externalImports: [] }));
   }
@@ -266,6 +253,27 @@ function noMatch(question, subject, facts) {
   };
 }
 
+/**
+ * Module keys for `where is` only. Import and dependent questions must not
+ * treat `src/attr` as a file node: that node has no edges, so the answer
+ * would claim the package has no imports.
+ * Unsupported languages stay on noMatch, which also states the language gap.
+ */
+function moduleLocationHits(subject, facts) {
+  if (facts?.coverage?.status === "unsupported") return [];
+  const wanted = normToken(cleanSubject(subject));
+  if (!wanted || wanted.length < 2) return [];
+  const hits = [];
+  for (const mod of facts.modules || []) {
+    const key = normToken(mod.key || "");
+    if (!key) continue;
+    if (key === wanted || key.endsWith(`/${wanted}`) || key.startsWith(`${wanted}/`)) {
+      hits.push({ key: mod.key, file: mod.key, imports: [], importedBy: [], externalImports: [] });
+    }
+  }
+  return hits.slice(0, 12);
+}
+
 function limitNote(shown, total) {
   if (total <= shown) return "";
   return ` ${shown} of ${total} matching graph facts are listed.`;
@@ -277,7 +285,8 @@ export function answerDeterministic(question, facts) {
   if (intent === "unknown") return unanswered(asked);
 
   if (intent === "dependents" || intent === "imports" || intent === "hub" || intent === "where" || (intent === "cycles" && subject)) {
-    const nodes = matchNodes(subject, facts);
+    let nodes = matchNodes(subject, facts);
+    if (!nodes.length && intent === "where") nodes = moduleLocationHits(subject, facts);
     if (!nodes.length && intent === "dependents") {
       const users = (facts.nodes || []).filter((node) => (node.externalImports || [])
         .some((name) => normToken(name) === normToken(subject)));
@@ -505,6 +514,20 @@ function softCycleSentence(facts) {
   return `The dependency graph lists no load-time cycles. It also has ${bits.join(" and ")}. Those are not counted as circular dependencies.${listed}`;
 }
 
+function citationFileForCycleKey(facts, step) {
+  const raw = String(step || "");
+  if (!raw) return "";
+  for (const node of facts.nodes || []) {
+    if (node.key === raw || node.file === raw) return node.file || raw;
+  }
+  const wanted = normToken(raw);
+  for (const node of facts.nodes || []) {
+    if (nameCandidates(node).some((name) => normToken(name) === wanted)) return node.file || raw;
+  }
+  if (raw.includes("/") || raw.includes(".")) return raw;
+  return "";
+}
+
 function cycleAnswer(question, cycles, facts, subject) {
   const list = cycles || [];
   if (!list.length) {
@@ -515,7 +538,8 @@ function cycleAnswer(question, cycles, facts, subject) {
     if (!gap && !subject && soft) {
       for (const item of (facts.softCycles?.samples || []).slice(0, 2)) {
         for (const step of item.path || []) {
-          if (String(step).includes("/")) softCitations.push(cite(facts, step));
+          const file = citationFileForCycleKey(facts, step);
+          if (file) softCitations.push(cite(facts, file));
         }
       }
     }

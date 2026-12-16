@@ -3,7 +3,13 @@
 This document tracks known issues, limitations, and edge cases in RepoLens. We're committed to transparency about what works, what doesn't, and what we're working on.
 
 **Last Updated:** December 2026  
-**Version:** 1.20.1
+**Version:** 1.20.2
+
+## Review follow-ups (fixed in 1.20.2)
+
+- `where is` is the only question that falls back to a module key. Import and dependent questions use file nodes.
+- A JavaScript security scan names C, C++, Swift, Scala, and Kotlin (`.kts`) when those files were not scanned.
+- Type-only and deferred cycle citations use the node's file path, including root files such as `a.ts`.
 
 ## Gap test 16 Dec 2026 (fixed in 1.20.1)
 

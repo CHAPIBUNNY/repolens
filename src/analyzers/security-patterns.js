@@ -276,9 +276,17 @@ export async function analyzeSecurityPatterns(files, repoRoot) {
     ".rb": "Ruby",
     ".php": "PHP",
     ".kt": "Kotlin",
+    ".kts": "Kotlin",
     ".rs": "Rust",
     ".svelte": "Svelte",
     ".vue": "Vue",
+    ".c": "C",
+    ".h": "C",
+    ".cc": "C++",
+    ".cpp": "C++",
+    ".hpp": "C++",
+    ".swift": "Swift",
+    ".scala": "Scala",
   };
   const otherLanguages = new Set();
   for (const file of scoped.files) {
