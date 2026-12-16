@@ -151,6 +151,19 @@ export function matchNodes(subject, facts) {
   const hubs = (facts.hubs || []).filter((hub) => normToken(hub.key) === wanted || normToken(hub.key).endsWith(`/${wanted}`));
   if (exact.length) return exact;
   if (partial.length) return partial.slice(0, 12);
+  // Unsupported languages keep the module search in noMatch, which also states
+  // that the language was not analyzed. A built graph can still name `src/attr`.
+  if (wanted.length >= 2 && facts?.coverage?.status !== "unsupported") {
+    const moduleHits = [];
+    for (const mod of facts.modules || []) {
+      const key = normToken(mod.key || "");
+      if (!key) continue;
+      if (key === wanted || key.endsWith(`/${wanted}`) || key.startsWith(`${wanted}/`)) {
+        moduleHits.push({ key: mod.key, file: mod.key, imports: [], importedBy: [], externalImports: [] });
+      }
+    }
+    if (moduleHits.length) return moduleHits.slice(0, 12);
+  }
   if (hubs.length) {
     return hubs.map((hub) => ({ key: hub.key, file: hub.key, imports: [], importedBy: [], externalImports: [] }));
   }
@@ -475,19 +488,48 @@ export function answerDeterministic(question, facts) {
   return unanswered(asked);
 }
 
+function softCycleSentence(facts) {
+  const soft = facts?.softCycles;
+  const typeOnly = soft?.typeOnly || 0;
+  const deferred = soft?.deferred || 0;
+  if (!typeOnly && !deferred) return "";
+  const bits = [];
+  if (typeOnly) bits.push(`${typeOnly} type-only cycle(s), not runtime`);
+  if (deferred) bits.push(`${deferred} deferred cycle(s), not load-time`);
+  const samples = (soft.samples || []).slice(0, 2).map((item) => {
+    const steps = (item.path || []).filter(Boolean);
+    if (steps.length < 2) return "";
+    return `${item.kind}: ${steps.join(" -> ")}`;
+  }).filter(Boolean);
+  const listed = samples.length ? ` Examples: ${samples.join("; ")}.` : "";
+  return `The dependency graph lists no load-time cycles. It also has ${bits.join(" and ")}. Those are not counted as circular dependencies.${listed}`;
+}
+
 function cycleAnswer(question, cycles, facts, subject) {
   const list = cycles || [];
   if (!list.length) {
     const gap = unsupportedNote(facts);
+    const soft = softCycleSentence(facts);
     const nodes = subject ? matchNodes(subject, facts) : [];
+    const softCitations = [];
+    if (!gap && !subject && soft) {
+      for (const item of (facts.softCycles?.samples || []).slice(0, 2)) {
+        for (const step of item.path || []) {
+          if (String(step).includes("/")) softCitations.push(cite(facts, step));
+        }
+      }
+    }
     return {
       question,
       answer: gap
         ? gap
         : subject
           ? `No cycle in the dependency graph includes ${subject}.`
-          : "The dependency graph lists no cycles.",
-      citations: gap ? [] : dedupeCitations(nodes.slice(0, 5).map((node) => cite(facts, node.file))),
+          : (soft || "The dependency graph lists no cycles."),
+      citations: gap ? [] : dedupeCitations([
+        ...nodes.slice(0, 5).map((node) => cite(facts, node.file)),
+        ...softCitations,
+      ]),
       mode: "deterministic",
       unanswered: false,
     };

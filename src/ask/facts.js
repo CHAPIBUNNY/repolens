@@ -52,6 +52,13 @@ export function buildAskFacts(scan, graph, health) {
     path,
     edges: path.slice(0, -1).map((from, index) => `${from} -> ${path[index + 1]}`),
   }));
+  const softSamples = [];
+  for (const report of (graph?.typeOnlyReports || []).slice(0, 3)) {
+    if (Array.isArray(report?.path)) softSamples.push({ kind: "type-only", path: report.path });
+  }
+  for (const report of (graph?.deferredReports || []).slice(0, 3)) {
+    if (Array.isArray(report?.path)) softSamples.push({ kind: "deferred", path: report.path });
+  }
   const healthRows = (health?.modules || [])
     .filter((row) => row && row.file)
     .map((row) => ({
@@ -67,6 +74,11 @@ export function buildAskFacts(scan, graph, health) {
     nodes,
     edges,
     cycles,
+    softCycles: {
+      typeOnly: graph?.stats?.typeOnlyCycles || 0,
+      deferred: graph?.stats?.deferredCycles || 0,
+      samples: softSamples.slice(0, 4),
+    },
     hubs: (graph?.stats?.hubs || []).map((hub) => ({
       key: hub.key,
       importedBy: hub.importedBy,
@@ -116,6 +128,8 @@ export function factsForModel(facts) {
       path: cycle.path,
       edges: cycle.edges,
     })),
+    typeOnlyCycles: facts.softCycles?.typeOnly || 0,
+    deferredCycles: facts.softCycles?.deferred || 0,
     hubs: (facts.hubs || []).slice(0, 10),
     orphans: (facts.orphans || []).slice(0, 30).map((node) => ({
       file: node.file,

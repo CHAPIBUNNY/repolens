@@ -312,7 +312,15 @@ function detectLanguagesFromFiles(files) {
   }
 
   // Most files first, so a C# repository with one docs script reads "C#, JavaScript".
-  for (const [label] of [...counts.entries()].sort((a, b) => b[1] - a[1])) languages.add(label);
+  // A handful of scripts next to a large project are not a second primary language.
+  // photon's website (2 Python files and 1 JavaScript file beside 195 Java files)
+  // is not "built with Java, Python, and JavaScript".
+  const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  const largest = ranked[0]?.[1] || 0;
+  for (const [label, count] of ranked) {
+    if (largest >= 40 && count <= 3 && count < largest) continue;
+    languages.add(label);
+  }
   return languages;
 }
 
@@ -925,13 +933,25 @@ export async function scanRepo(cfg) {
     && !isSphinxConfFile(file));
   const hideDocsSiteRoutes = docsRoots.length > 0 && hasProductOutsideDocs;
 
+  // Testdata under a nested Go package is keyed to the parent folder (the coarse
+  // module rule). That used to clear goPackage, so caddy's `modules/caddyhttp`
+  // (package caddyhttp, plus php/js testdata) was "Application module".
+  function isGoPackageModule(key, fileCount) {
+    const list = filesByModule.get(key) || [];
+    const goN = moduleGoCounts.get(key) || 0;
+    if (!goN) return false;
+    if (goN === fileCount || goN === list.length) return true;
+    const substantive = list.filter((file) => !isTestPath(file));
+    return substantive.length > 0 && substantive.every((file) => norm(file).endsWith(".go"));
+  }
+
   const modules = [...moduleCounts.entries()]
     .map(([key, fileCount]) => ({
       key,
       fileCount,
       ...(moduleTestCounts.get(key) ? { testFileCount: moduleTestCounts.get(key) } : {}),
       ...(flatKeys.has(key) ? { flat: true } : {}),
-      ...(moduleGoCounts.get(key) === fileCount ? { goPackage: true } : {}),
+      ...(isGoPackageModule(key, fileCount) ? { goPackage: true } : {}),
       ...(underDocsSite(key) ? { docsSite: true } : {}),
       ...(fixtureOf(key) ? { fixture: fixtureOf(key) } : {}),
     }))
@@ -942,6 +962,7 @@ export async function scanRepo(cfg) {
   for (const mod of modules) {
     if (!mod.goPackage) continue;
     for (const file of filesByModule.get(mod.key) || []) {
+      if (!norm(file).endsWith(".go")) continue;
       const text = await readFileSafe(path.join(repoRoot, file));
       if (goPackageName(text) === "main") {
         mod.goMain = true;

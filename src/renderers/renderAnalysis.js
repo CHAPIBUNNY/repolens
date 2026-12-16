@@ -208,9 +208,9 @@ export function renderTypeGraph(tsResult) {
     return [
       "# TypeScript Type Graph",
       "",
-      "> No TypeScript type declarations were detected in this repository.",
+      "> No TypeScript files were in this scan, so there is no type graph.",
       "",
-      "RepoLens analyzes `.ts` and `.tsx` files for interface declarations, type aliases, classes, and enums. Ensure your TypeScript source directories are included in the `scan.include` configuration.",
+      "RepoLens reads `.ts` and `.tsx` files when they are part of the scanned tree. A repository written in another language does not get a type graph. That is not a `scan.include` mistake.",
       ""
     ].join("\n");
   }
@@ -721,6 +721,15 @@ export function renderCodeHealth(healthResult) {
   return lines.join("\n");
 }
 
+function otherLanguageSecurityNote(secResult) {
+  const langs = secResult?.otherLanguages || [];
+  if (!langs.length) return "";
+  const list = langs.length === 1
+    ? langs[0]
+    : `${langs.slice(0, -1).join(", ")} and ${langs[langs.length - 1]}`;
+  return `No security result is implied for ${list}. This scan reads JavaScript and TypeScript only.`;
+}
+
 export function renderSecurityHotspots(secResult) {
   if (secResult && !secResult.detected && secResult.filesScanned === 0 && secResult.docsSitesSkipped?.length) {
     const sites = secResult.docsSitesSkipped.map((root) => `\`${root}/\``).join(", ");
@@ -749,6 +758,7 @@ export function renderSecurityHotspots(secResult) {
     const scanned = secResult?.filesScanned > 0
       ? `in the ${secResult.filesScanned} scanned JavaScript/TypeScript source file${secResult.filesScanned === 1 ? "" : "s"}`
       : "in the scanned source files";
+    const other = otherLanguageSecurityNote(secResult);
     return [
       "# Security Hotspots",
       "",
@@ -757,7 +767,8 @@ export function renderSecurityHotspots(secResult) {
       "RepoLens scans JavaScript and TypeScript source files for common security risks including code injection (`eval`), XSS (`innerHTML`), SQL injection, command injection, prototype pollution, hardcoded credentials, and insecure randomness.",
       "",
       "Test files, configs, and build outputs are excluded from analysis to reduce false positives.",
-      ""
+      "",
+      ...(other ? [other, ""] : []),
     ].join("\n");
   }
 
@@ -779,6 +790,11 @@ export function renderSecurityHotspots(secResult) {
   if (secResult.bySeverity.low > 0) lines.push(`| 🔵 Low | ${secResult.bySeverity.low} |`);
   lines.push("");
   lines.push(`**${secResult.filesScanned}** source files scanned · **${secResult.filesWithFindingsCount || secResult.filesWithFindings?.length || 0}** files with findings`);
+  const otherNote = otherLanguageSecurityNote(secResult);
+  if (otherNote) {
+    lines.push("");
+    lines.push(otherNote);
+  }
   lines.push("");
 
   // Findings by category

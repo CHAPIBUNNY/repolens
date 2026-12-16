@@ -2,13 +2,13 @@
 
 This document outlines the development path for RepoLens — what's shipped, what's next, and where we're headed.
 
-**Current Version:** 1.20.0  
+**Current Version:** 1.20.1  
 **npm Package:** `@chappibunny/repolens`  
 **Last Updated:** December 2026
 
 ---
 
-## What's Shipped (v0.1.0 → v1.20.0)
+## What's Shipped (v0.1.0 → v1.20.1)
 
 Everything below is live, tested, and available on npm.
 
@@ -164,6 +164,14 @@ Everything below is live, tested, and available on npm.
 - ✅ `server.json` for the MCP Registry (`io.github.CHAPIBUNNY/repolens`) and `smithery.yaml`
 - ✅ Composite GitHub Action **RepoLens Architecture Docs** (`action.yml`). Marketplace listing is a release checkbox
 - ✅ Docs by RepoLens badge on generated Markdown, on by default, `branding: false` to disable
+
+## v1.20.1: Gap-test honesty (16 Dec 2026)
+
+- `ask` names type-only and deferred cycles instead of saying there are none
+- A JavaScript security scan says it does not cover other languages
+- A Go package stays "Go library package" when testdata files share that module
+- A `bin/` directory alone is not a command-line product, and a few scripts are not a second primary language
+- The empty TypeScript type graph does not tell a non-TypeScript repo to fix `scan.include`
 
 ## v1.20.0: Custom webhooks
 
