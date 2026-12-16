@@ -494,8 +494,10 @@ function inferArchitecturalPatterns(modules, depGraph = null, projectKind = null
   }
 
   if (has("analyz") || has("detect") || has("inspect")) cite("Analysis pipeline", ["analyz", "detect", "inspect"]);
-  // A library's `bin/` folder is build tooling. Only a CLI package gets this pattern.
-  if (projectKind !== "library" && (has("cli") || has("command") || has("bin"))) cite("CLI tool architecture", ["cli", "command", "bin"]);
+  // A library's `bin/` folder is build tooling. A `bin/` directory on its own is not
+  // a command-line product: Ruby apps keep helper scripts there. Only a project
+  // already classified as a CLI (package.json bin, or a Go command) gets this pattern.
+  if (projectKind === "cli" && (has("cli") || has("command") || has("bin"))) cite("CLI tool architecture", ["cli", "command", "bin"]);
 
   if (has("util") || has("helper") || has("lib")) {
     const verified = moduleMetrics.size > 0 && verifyHub("util") || verifyHub("helper") || verifyHub("lib");

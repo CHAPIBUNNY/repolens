@@ -267,6 +267,28 @@ export async function analyzeSecurityPatterns(files, repoRoot) {
   const jsFiles = scoped.files
     .filter(f => JS_EXTENSIONS.some(ext => f.endsWith(ext)))
     .filter(f => !shouldSkipFile(f));
+  const otherLanguageLabels = {
+    ".java": "Java",
+    ".py": "Python",
+    ".pyw": "Python",
+    ".go": "Go",
+    ".cs": "C#",
+    ".rb": "Ruby",
+    ".php": "PHP",
+    ".kt": "Kotlin",
+    ".rs": "Rust",
+    ".svelte": "Svelte",
+    ".vue": "Vue",
+  };
+  const otherLanguages = new Set();
+  for (const file of scoped.files) {
+    if (shouldSkipFile(file)) continue;
+    const ext = path.extname(file).toLowerCase();
+    if (JS_EXTENSIONS.some((item) => ext === item)) continue;
+    const label = otherLanguageLabels[ext];
+    if (label) otherLanguages.add(label);
+  }
+  if (otherLanguages.size) result.otherLanguages = [...otherLanguages];
 
   if (jsFiles.length === 0) return result;
 
