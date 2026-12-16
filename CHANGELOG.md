@@ -2,6 +2,16 @@
 
 All notable changes to RepoLens will be documented in this file.
 
+## 1.20.2 (2026-12-16)
+
+Follow-up fixes from the review of 1.20.1. `configVersion` stays 1. `ask --json` is still `{question, answer, citations, mode}`.
+
+### Fixes
+
+- The module-key fallback in `repolens ask` is only for `where is`. Import, dependent, hub, and cycle questions use file nodes. On a graph where `src/attr/a.py` imports `src/shared/b.py`, "what does src/attr import" no longer says `src/attr` has no imports, and "who imports src/shared" no longer says nothing imports `src/shared`. `where is src` still cites `src/attr` and `src/attrs`.
+- The security scan's unscanned-language note includes C, C++, Swift, Scala, and Kotlin (`.kts`) as well as the languages already listed. A repository with `src/lib.cpp`, `src/Main.swift`, and one JavaScript file no longer reads as a clean JavaScript-only scan.
+- Type-only and deferred cycle citations resolve each graph key to the node's file path, at any directory depth, and keep the extension. A cycle between root files `a.ts` and `b.ts` cites those files.
+
 ## 1.20.1 (2026-12-16)
 
 Honesty fixes from the 16 Dec 2026 gap test of published 1.20.0. `configVersion` stays 1. `ask --json` is still `{question, answer, citations, mode}`.
