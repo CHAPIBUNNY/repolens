@@ -1,6 +1,6 @@
 // Build structured AI context from deterministic scan results
 
-import { groupModulesByDomain, moduleEvidence, pathHasKeyword, stripContainerSegments, hasContainerSegment } from "./domain-inference.js";
+import { groupModulesByDomain, moduleEvidence, pathHasKeyword, stripContainerSegments, hasContainerSegment, projectHasHttpApiEvidence } from "./domain-inference.js";
 import { isDevArtifactPath, isTestPath, isToolingPath, trimTrailingSlashes } from "../utils/path-roles.js";
 
 /**
@@ -197,7 +197,9 @@ export function buildAIContext(scanResult, config, depGraph = null) {
     : [];
   
   // Group modules by business domain
-  const domainGroups = groupModulesByDomain(modules, customHints, depGraph);
+  const httpSignals = { frameworks: metadata?.frameworks, api };
+  const projectHttp = projectHasHttpApiEvidence(httpSignals);
+  const domainGroups = groupModulesByDomain(modules, customHints, depGraph, httpSignals);
   
   // Compute module-level dependency metrics
   const moduleMetrics = computeModuleLevelMetrics(depGraph, modules);
@@ -213,7 +215,7 @@ export function buildAIContext(scanResult, config, depGraph = null) {
       fileCount: m.fileCount,
       docsSite: Boolean(m.docsSite),
       type: m.fixture ? "test"
-        : (m.goPackage && (m.flat || m.goLibrary || m.goMain) ? (m.goMain ? "cli" : "library") : inferModuleType(m.flat ? "" : m.key, moduleEvidence(m.key, depGraph))),
+        : (m.goPackage && (m.flat || m.goLibrary || m.goMain) ? (m.goMain ? "cli" : "library") : inferModuleType(m.flat ? "" : m.key, withProjectHttp(moduleEvidence(m.key, depGraph), projectHttp))),
       depRole: describeModuleRole(m, moduleMetrics),
     }));
   
@@ -245,6 +247,7 @@ export function buildAIContext(scanResult, config, depGraph = null) {
     lsp: metadata?.lsp || null,
     frameworks: metadata?.frameworks || [],
     languages: metadata?.languages ? [...metadata.languages] : [],
+    apiRoutes: api || [],
   });
   
   // Build compact context object
@@ -308,6 +311,9 @@ function inferModuleType(modulePath, evidence = {}) {
   const hasDirectory = (keyword) => pathHasKeyword(directoryPath(typedPath), keyword);
 
   if (has("test") || has("spec")) return "test";
+  // `api` is a public library surface unless this project actually serves HTTP,
+  // or the same path also names routes or endpoints (`src/api/routes`).
+  if (has("api") && !evidence.http && !has("route") && !has("endpoint")) return "public-api";
   if (has("api") || has("endpoint")) return "api";
   if (has("component") || has("widget")) return "ui";
   if (has("lib") || has("util") || has("helper") || has("common") || has("shared")) return "library";
@@ -357,14 +363,19 @@ function projectLooksWeb(signals = {}) {
   return languages.some((name) => name === "javascript" || name === "typescript" || name === "node.js");
 }
 
-function hasApiDirectory(modulePath, includeHandlers) {
+function hasApiDirectory(modulePath, includeHandlers, httpEvidence = false) {
   return directoryPath(modulePath)
     .split("/")
     .some((segment) => {
       const name = segment.toLowerCase();
+      if (name === "api" || name === "apis") return httpEvidence;
       if (API_DIRECTORY_SEGMENTS.has(name)) return true;
       return includeHandlers && HANDLER_DIRECTORY_SEGMENTS.has(name);
     });
+}
+
+function withProjectHttp(evidence, projectHttp) {
+  return { ...evidence, http: Boolean(evidence?.http || projectHttp) };
 }
 
 function directoryPath(modulePath) {
@@ -452,10 +463,13 @@ function inferArchitecturalPatterns(modules, depGraph = null, projectKind = null
   }
 
   const includeHandlers = projectLooksWeb(signals);
-  const hasApiRouteEvidence = () => production.some((module) => hasApiDirectory(module.key, includeHandlers));
+  // `api/` is an HTTP route pattern only with a web framework or a detected HTTP route.
+  // A JavaScript `src/router` still counts, because `router` is a handler directory on a web stack.
+  const httpEvidence = projectHasHttpApiEvidence({ frameworks: signals.frameworks, api: signals.apiRoutes });
+  const hasApiRouteEvidence = () => production.some((module) => hasApiDirectory(module.key, includeHandlers, httpEvidence));
   if (hasApiRouteEvidence()) {
     const found = production
-      .filter((module) => hasApiDirectory(module.key, includeHandlers))
+      .filter((module) => hasApiDirectory(module.key, includeHandlers, httpEvidence))
       .map((module) => module.key);
     const sample = found.slice(0, 3).map((key) => `\`${key}\``).join(", ");
     const more = found.length > 3 ? ` (+${found.length - 3} more)` : "";
@@ -579,7 +593,7 @@ function describeModuleDepRole(moduleKey, moduleMetrics) {
 
 export { describeModuleDepRole };
 
-export function buildModuleContext(modules, config, depGraph = null) {
+export function buildModuleContext(modules, config, depGraph = null, scanResult = null) {
   const customHints = config.domains 
     ? Object.entries(config.domains).map(([key, domain]) => ({
         match: domain.match || [],
@@ -588,7 +602,9 @@ export function buildModuleContext(modules, config, depGraph = null) {
       }))
     : [];
   
-  const domainGroups = groupModulesByDomain(modules, customHints, depGraph);
+  const httpSignals = { frameworks: scanResult?.metadata?.frameworks, api: scanResult?.api };
+  const projectHttp = projectHasHttpApiEvidence(httpSignals);
+  const domainGroups = groupModulesByDomain(modules, customHints, depGraph, httpSignals);
   const moduleMetrics = computeModuleLevelMetrics(depGraph, modules);
   
   return modules.map(module => {
@@ -600,7 +616,7 @@ export function buildModuleContext(modules, config, depGraph = null) {
       key: module.key,
       fileCount: module.fileCount,
       type: module.fixture ? "test"
-        : (module.goPackage && (module.flat || module.goLibrary || module.goMain) ? (module.goMain ? "cli" : "library") : inferModuleType(module.flat ? "" : module.key, moduleEvidence(module.key, depGraph))),
+        : (module.goPackage && (module.flat || module.goLibrary || module.goMain) ? (module.goMain ? "cli" : "library") : inferModuleType(module.flat ? "" : module.key, withProjectHttp(moduleEvidence(module.key, depGraph), projectHttp))),
       depRole: describeModuleRole(module, moduleMetrics),
       domain: domain?.name || "Other",
       domainDescription: domain?.description || "Uncategorized"

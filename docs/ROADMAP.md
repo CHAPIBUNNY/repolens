@@ -2,13 +2,13 @@
 
 This document outlines the development path for RepoLens — what's shipped, what's next, and where we're headed.
 
-**Current Version:** 1.20.2  
+**Current Version:** 1.20.3  
 **npm Package:** `@chappibunny/repolens`  
 **Last Updated:** December 2026
 
 ---
 
-## What's Shipped (v0.1.0 → v1.20.2)
+## What's Shipped (v0.1.0 → v1.20.3)
 
 Everything below is live, tested, and available on npm.
 
@@ -164,6 +164,11 @@ Everything below is live, tested, and available on npm.
 - ✅ `server.json` for the MCP Registry (`io.github.CHAPIBUNNY/repolens`) and `smithery.yaml`
 - ✅ Composite GitHub Action **RepoLens Architecture Docs** (`action.yml`). Marketplace listing is a release checkbox
 - ✅ Docs by RepoLens badge on generated Markdown, on by default, `branding: false` to disable
+
+## v1.20.3: JSDoc hubs and library API labels (17 Dec 2026)
+
+- A JSDoc-only typedef file is not a runtime architecture hub
+- `src/api` without HTTP evidence is a public library API
 
 ## v1.20.2: Review follow-ups (16 Dec 2026)
 

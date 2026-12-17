@@ -2,6 +2,15 @@
 
 All notable changes to RepoLens will be documented in this file.
 
+## 1.20.3 (2026-12-17)
+
+Honesty fixes from isomorphic-git/isomorphic-git. `configVersion` stays 1. `ask --json` is still `{question, answer, citations, mode}`.
+
+### Fixes
+
+- A side-effect import of a comment-only or JSDoc-only file (`import '../typedefs.js'`, including a file that only imports another such file, and `export {}` with typedefs) is a type-only edge. It is not a runtime architecture hub and is not flagged to consider splitting. Runtime hubs such as `utils/join`, `assertParameter`, and `FileSystem` stay in the hub table.
+- `src/api` in a library with no HTTP routes is "Public library API" in the module catalog, architecture docs, the system map, and `repolens ask`. It is not "API route handlers" or "HTTP route handlers". Express, FastAPI, and Next.js API modules still get the HTTP route-handler description. A directory named `api` is an API route pattern only when a web framework or a detected HTTP route is present. A JavaScript `src/router` is unchanged.
+
 ## 1.20.2 (2026-12-16)
 
 Follow-up fixes from the review of 1.20.1. `configVersion` stays 1. `ask --json` is still `{question, answer, citations, mode}`.

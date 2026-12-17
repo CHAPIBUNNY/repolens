@@ -66,6 +66,8 @@ When the import graph was not built because the product source is in an unsuppor
 
 `edge` is omitted for a file fact that is not an import (an orphan, a health score, a location). External packages are cited by the file that imports them. They are not internal edges.
 
+`where is` names the module role when one was inferred. A folder named `api` is "Public library API" unless the repository has a web framework or a detected HTTP route, in which case the role is "API layer and route handlers". A JSDoc-only file imported with `import '../typedefs.js'` is not a hub.
+
 Hover explanations per module ship in the extension repository [CHAPIBUNNY/repolens-vscode](https://github.com/CHAPIBUNNY/repolens-vscode) as a follow-up. That extension will call `repolens ask --json`. The hover UI is not part of this package.
 
 ## AI mode

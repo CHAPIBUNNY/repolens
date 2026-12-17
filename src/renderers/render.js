@@ -1,6 +1,6 @@
 import { describeFixtureScripts } from "../utils/fixture-dirs.js";
 import { computeModuleLevelMetrics, describeModuleRole, isActionProject, isCliProject, isLibraryProject } from "../analyzers/context-builder.js";
-import { moduleEvidence, pathHasKeyword, stripContainerSegments } from "../analyzers/domain-inference.js";
+import { moduleEvidence, pathHasKeyword, projectHasHttpApiEvidence, stripContainerSegments } from "../analyzers/domain-inference.js";
 import { jvmModuleShortLabel } from "../core/jvm-modules.js";
 
 export function renderSystemOverview(cfg, scan, depGraph = null) {
@@ -77,7 +77,7 @@ export function renderSystemOverview(cfg, scan, depGraph = null) {
     );
     for (const m of topModules) {
       const depRole = describeModuleRole(m, moduleMetrics);
-      const desc = catalogDescription(m, depRole);
+      const desc = catalogDescription(m, depRole, descriptionEvidence(m.key, scan, depGraph));
       lines.push(`| \`${m.key}\` | ${m.fileCount} | ${desc} |`);
     }
     lines.push(``);
@@ -112,6 +112,15 @@ export function renderSystemOverview(cfg, scan, depGraph = null) {
   return lines.join("\n");
 }
 
+function descriptionEvidence(moduleKey, scan, depGraph) {
+  const imports = moduleEvidence(moduleKey, depGraph);
+  const http = projectHasHttpApiEvidence({
+    frameworks: scan?.metadata?.frameworks,
+    api: scan?.api,
+  }) || imports.http;
+  return { ...imports, http };
+}
+
 function catalogDescription(module, depRole, evidence = {}) {
   if (module?.docsSite) return "Documentation website (not the product)";
   // Root Go packages, every package in a Go library, and any `package main`
@@ -141,7 +150,7 @@ function describeModule(key, depRole = null, evidence = {}) {
   else if (has("test") || has("spec")) base = "Test suites and fixtures";
   else if (has("core")) base = "Core business logic and shared foundations";
   else if (has("util")) base = "Shared utilities and helper functions";
-  else if (has("api")) base = "API route handlers and endpoint definitions";
+  else if (has("api")) base = evidence.http ? "API route handlers and endpoint definitions" : "Public library API";
   else if (has("component")) base = "Reusable UI components";
   else if (has("hook") && evidence.react) base = "Custom React hooks";
   else if (has("hook")) base = "Hook callbacks";
@@ -238,7 +247,7 @@ export function renderModuleCatalog(cfg, scan, ownershipMap = {}, depGraph = nul
     const depRole = describeModuleRole(module, moduleMetrics);
     // Root files are keyed by the project name; `test-reporter` is not a test module.
     // A Go package at the root is that package, not "Repository root files".
-    const desc = catalogDescription(module, depRole, moduleEvidence(module.key, depGraph));
+    const desc = catalogDescription(module, depRole, descriptionEvidence(module.key, scan, depGraph));
     const owners = ownershipMap[module.key];
     if (hasOwnership) {
       lines.push(`| \`${module.key}\` | ${module.fileCount} | ${desc} | ${owners ? owners.join(", ") : "—"} |`);

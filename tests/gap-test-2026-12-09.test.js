@@ -95,7 +95,20 @@ describe("2026-12-09 gap test regressions", () => {
       { project: { name: "app" } },
       { nodes: [], edges: [], cycles: [], externalDeps: [], stats: { cycles: 0, totalEdges: 0 } },
     );
-    expect(api.patterns.some((pattern) => pattern.startsWith("API route pattern"))).toBe(true);
+    expect(api.patterns.some((pattern) => pattern.startsWith("API route pattern"))).toBe(false);
+
+    const expressApi = buildAIContext(
+      {
+        filesCount: 1,
+        modules: [{ key: "src/api/users.js", fileCount: 3 }],
+        api: [{ file: "src/api/users.js", path: "/users", methods: ["GET"] }],
+        pages: [],
+        metadata: { frameworks: ["Express"], languages: new Set(["JavaScript"]) },
+      },
+      { project: { name: "app" } },
+      { nodes: [], edges: [], cycles: [], externalDeps: ["express"], stats: { cycles: 0, totalEdges: 0 } },
+    );
+    expect(expressApi.patterns.some((pattern) => pattern.startsWith("API route pattern"))).toBe(true);
 
     const jsRouter = buildAIContext(
       {

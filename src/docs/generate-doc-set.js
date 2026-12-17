@@ -42,7 +42,7 @@ export async function generateDocumentSet(scanResult, config, diffData = null, p
   
   // Build AI context from scan results (dep graph computed later, patched in after)
   let aiContext = buildAIContext(scanResult, config);
-  let moduleContext = buildModuleContext(scanResult.modules, config);
+  let moduleContext = buildModuleContext(scanResult.modules, config, null, scanResult);
   let flows = inferDataFlows(scanResult, config);
   
   // Run extended analysis (v0.8.0)
@@ -78,7 +78,7 @@ export async function generateDocumentSet(scanResult, config, diffData = null, p
 
   // Rebuild AI context with dep graph for enriched module roles and pattern verification
   aiContext = buildAIContext(scanResult, config, depGraph);
-  moduleContext = buildModuleContext(scanResult.modules, config, depGraph);
+  moduleContext = buildModuleContext(scanResult.modules, config, depGraph, scanResult);
   flows = inferDataFlows(scanResult, config, depGraph);
   try {
     aiContext.maturity = detectMaturity(repoRoot, {

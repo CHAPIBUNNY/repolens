@@ -138,6 +138,34 @@ const DEFAULT_DOMAIN_HINTS = [
 
 const REACT_HOOK_KEYWORDS = new Set(["hook", "hooks", "use"]);
 
+// Web frameworks. A JavaScript library is not one of these just because it is JavaScript.
+const WEB_FRAMEWORK = /next|express|hono|fastify|koa|nest|gin|echo|fiber|asp\.net|spring|actix|django|fastapi|flask|hapi/i;
+
+const HTTP_IMPORT = /^(express|fastify|koa|hono|@hapi\/hapi|fastapi|flask|django)$/;
+
+export function importLooksLikeHttp(name) {
+  const text = String(name || "");
+  if (HTTP_IMPORT.test(text)) return true;
+  if (text.startsWith("@nestjs/")) return true;
+  if (text === "next" || text.startsWith("next/")) return true;
+  return false;
+}
+
+export function frameworksLookLikeWeb(frameworks) {
+  return (frameworks || []).some((name) => WEB_FRAMEWORK.test(String(name)));
+}
+
+/**
+ * Project-level HTTP evidence: a detected web framework, or at least one
+ * detected HTTP route. A folder named `api` is not evidence by itself.
+ */
+export function projectHasHttpApiEvidence(source = {}) {
+  const frameworks = source.techStack?.frameworks || source.frameworks || source.metadata?.frameworks || [];
+  const routes = source.routes?.apis || source.api || source.apiRoutes || [];
+  if (frameworksLookLikeWeb(frameworks)) return true;
+  return Array.isArray(routes) && routes.length > 0;
+}
+
 export function pathTokens(modulePath) {
   return String(modulePath).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 }
@@ -162,7 +190,8 @@ export function moduleEvidence(moduleKey, depGraph) {
   const imports = new Set(nodes.flatMap((node) => node.externalImports || []));
   const react = [...imports].some((name) => name === "react" || name === "react-dom" || name.startsWith("react/"));
   const ai = [...imports].some((name) => /(^|\/)(openai|anthropic|langchain|ollama)(\/|$)/i.test(name) || name.startsWith("@anthropic-ai/") || name.startsWith("@ai-sdk/"));
-  return { react, ai };
+  const http = [...imports].some((name) => importLooksLikeHttp(name));
+  return { react, ai, http };
 }
 
 function domainEvidenceText(hint, modulePath, keyword, evidence) {
@@ -250,6 +279,16 @@ export function inferDomain(modulePath, customHints = [], evidence = {}) {
     for (const keyword of hint.match) {
       if (REACT_HOOK_KEYWORDS.has(keyword) && !evidence.react) continue;
       if (pathHasKeyword(searchPath, keyword)) {
+        // `src/api` in a library is the public JS API. HTTP route wording needs
+        // a web framework, a detected HTTP route, or an HTTP import in the module.
+        if (hint.domain === "API Layer" && keyword === "api" && !evidence.http) {
+          return {
+            domain: "Public API",
+            description: `path \`${modulePath}\` is the public library API (no HTTP routes detected)`,
+            confidence: "pattern_match",
+            matchedKeyword: keyword,
+          };
+        }
         return {
           domain: hint.domain,
           description: domainEvidenceText(hint, modulePath, keyword, evidence),
@@ -293,8 +332,9 @@ function testModuleInference(key, customHints = []) {
   };
 }
 
-export function groupModulesByDomain(modules, customHints = [], depGraph = null) {
+export function groupModulesByDomain(modules, customHints = [], depGraph = null, signals = {}) {
   const domainGroups = {};
+  const projectHttp = projectHasHttpApiEvidence(signals);
   
   for (const module of modules) {
     // A fixture project built by an npm `*-fixture` script is test input: `reports/dotnet`
@@ -302,6 +342,7 @@ export function groupModulesByDomain(modules, customHints = [], depGraph = null)
     // Files at the repository root are keyed by the project name (`test-reporter`); the
     // name is not a domain keyword.
     const evidence = moduleEvidence(module.key, depGraph);
+    evidence.http = Boolean(evidence.http || projectHttp);
     // Configured domains win. The Go package label is only the fallback.
     const custom = matchingCustomHint(module.flat ? "" : module.key, customHints, evidence);
     const goFallback = module.goPackage && (module.flat || module.goLibrary || module.goMain)

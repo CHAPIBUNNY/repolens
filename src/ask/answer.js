@@ -307,8 +307,9 @@ export function answerDeterministic(question, facts) {
       const citations = dedupeCitations(nodes.slice(0, 25).map((node) => cite(facts, node.file)));
       const lines = nodes.slice(0, 25).map((node) => {
         const moduleName = facts.moduleForFile ? facts.moduleForFile(node.file) : undefined;
+        const role = (facts.modules || []).find((mod) => mod.key === moduleName)?.role;
         return moduleName
-          ? `${node.file} is in module ${moduleName}.`
+          ? `${node.file} is in module ${moduleName}${role ? ` (${role})` : ""}.`
           : `${node.file} is in the dependency graph.`;
       });
       return {
@@ -386,7 +387,12 @@ export function answerDeterministic(question, facts) {
           const sample = edges[0] ? ` including ${edges[0].fromFile} (${edgeLabel(edges[0])})` : "";
           lines.push(`${node.file} is a hub: ${hub.importedBy} files import it${sample}.`);
         } else {
-          lines.push(`${node.file} is not a hub in this graph. ${edges.length} listed import${edges.length === 1 ? "" : "s"} point at it.`);
+          const soft = (facts.typeOnlyEdges || []).filter((edge) => edge.to === node.key || edge.to === node.file);
+          if (soft.length) {
+            lines.push(`${node.file} is not a runtime hub. ${soft.length} type-only import${soft.length === 1 ? "" : "s"} point at it (comments, JSDoc, or types only), so it is not an architecture hub.`);
+          } else {
+            lines.push(`${node.file} is not a hub in this graph. ${edges.length} listed import${edges.length === 1 ? "" : "s"} point at it.`);
+          }
         }
         if (!edges.length) citations.push(cite(facts, node.file));
         for (const edge of edges) citations.push(cite(facts, edge.fromFile, edgeLabel(edge)));
@@ -662,6 +668,7 @@ export async function answerWithModel(question, facts, generate = generateText, 
   const system = [
     "You answer questions about a repository using only the graph facts in the user message.",
     "You never see source code. Do not invent files, modules, edges, cycles, hubs, or health scores.",
+    "If a module has a role, use that role. Do not call a module HTTP route handlers or API route handlers unless its role says so.",
     "If the facts do not contain the answer, set answer to exactly: This question cannot be answered from the dependency graph.",
     "Every factual sentence must include a file path or an edge string copied from the facts.",
     "citations is an array of objects with file (required), and module and edge when you use them.",
