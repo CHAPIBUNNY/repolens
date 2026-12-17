@@ -139,7 +139,7 @@ const DEFAULT_DOMAIN_HINTS = [
 const REACT_HOOK_KEYWORDS = new Set(["hook", "hooks", "use"]);
 
 // Web frameworks. A JavaScript library is not one of these just because it is JavaScript.
-const WEB_FRAMEWORK = /next|express|hono|fastify|koa|nest|gin|echo|fiber|asp\.net|spring|actix|django|fastapi|flask|hapi/i;
+const WEB_FRAMEWORK = /next|express|hono|fastify|koa|nest|gin|echo|fiber|asp\.net|spring|javalin|actix|django|fastapi|flask|hapi/i;
 
 const HTTP_IMPORT = /^(express|fastify|koa|hono|@hapi\/hapi|fastapi|flask|django)$/;
 

@@ -356,7 +356,7 @@ const HANDLER_DIRECTORY_SEGMENTS = new Set([
 
 function projectLooksWeb(signals = {}) {
   const frameworks = signals.frameworks || [];
-  if (frameworks.some((name) => /next|express|hono|fastify|koa|nest|gin|echo|fiber|asp\.net|spring|actix|django|fastapi|flask/i.test(String(name)))) {
+  if (frameworks.some((name) => /next|express|hono|fastify|koa|nest|gin|echo|fiber|asp\.net|spring|javalin|actix|django|fastapi|flask/i.test(String(name)))) {
     return true;
   }
   const languages = (signals.languages || []).map((name) => String(name).toLowerCase());
