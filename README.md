@@ -9,32 +9,42 @@
 ```
 
 [![npm version](https://img.shields.io/npm/v/@chappibunny/repolens)](https://www.npmjs.com/package/@chappibunny/repolens)
-[![VS Code Extension](https://img.shields.io/badge/VS_Code-Marketplace-007ACC?logo=visualstudiocode&logoColor=white)](https://marketplace.visualstudio.com/items?itemName=repolensdox.repolensdox)
 [![Tests](https://img.shields.io/github/actions/workflow/status/CHAPIBUNNY/repolens/test.yml?label=tests)](https://github.com/CHAPIBUNNY/repolens/actions/workflows/test.yml)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.CHAPIBUNNY%2Frepolens-6E56CF)](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.CHAPIBUNNY/repolens)
-[![CHAPIBUNNY/repolens MCP server](https://glama.ai/mcp/servers/CHAPIBUNNY/repolens/badges/score.svg)](https://glama.ai/mcp/servers/CHAPIBUNNY/repolens)
-[![Gallery](https://img.shields.io/badge/Gallery-26_real_repos-0B5FFF)](https://chapibunny.github.io/repolens/)
-[![Install in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=repolens&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBjaGFwcGlidW5ueS9yZXBvbGVucyIsIm1jcCJdfQ%3D%3D)
-[![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_MCP_Server-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=repolens&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40chappibunny%2Frepolens%22%2C%22mcp%22%5D%7D)
+[![Live Gallery](https://img.shields.io/badge/Live_Gallery-26_real_repos-0B5FFF)](https://chapibunny.github.io/repolens/)
 
-**Links:** [Gallery](https://chapibunny.github.io/repolens/) · [npm](https://www.npmjs.com/package/@chappibunny/repolens) · [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.CHAPIBUNNY/repolens) · [MCP Rush](https://mcprush.com/to/chapibunny-repolens-mcp?ref=badge) · [VS Code extension](https://marketplace.visualstudio.com/items?itemName=repolensdox.repolensdox) · [GitHub Action](action.yml)
+**Links:** [Live Gallery](https://chapibunny.github.io/repolens/) · [npm](https://www.npmjs.com/package/@chappibunny/repolens) · [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.CHAPIBUNNY/repolens) · [MCP Rush](https://mcprush.com/to/chapibunny-repolens-mcp?ref=badge) · [VS Code extension](https://marketplace.visualstudio.com/items?itemName=repolensdox.repolensdox) · [GitHub Action](action.yml)
 
-**Your architecture docs are already outdated.** RepoLens fixes that.
+**MCP quick install:** [Install in Cursor](https://cursor.com/install-mcp?name=repolens&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBjaGFwcGlidW5ueS9yZXBvbGVucyIsIm1jcCJdfQ%3D%3D) · [Install in VS Code](https://insiders.vscode.dev/redirect/mcp/install?name=repolens&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40chappibunny%2Frepolens%22%2C%22mcp%22%5D%7D)
 
-RepoLens scans your repository, generates living architecture documentation, and publishes it to Notion, Confluence, GitHub Wiki, Obsidian, or Markdown — automatically on every push. Engineers get technical docs. Stakeholders get readable system overviews. Nobody writes a word.
-
-> Stable as of v1.0 — [API guarantees](docs/STABILITY.md) · [Security hardened](SECURITY.md) · version from [`package.json`](package.json)
+> Stable as of v1.0. [API guarantees](docs/STABILITY.md) · [Security hardened](SECURITY.md) · version from [`package.json`](package.json)
 
 ---
 
 ## 🎬 Demo
 
-> **Try it now** — no installation required. `npx @chappibunny/repolens demo` previews the repository you point it at. It detects common languages (Python, Go, Rust, Java, JavaScript/TypeScript, and others) and maps their modules and file structure. Frameworks and test tools are read from workspace packages and uv workspace members, not only the root manifest, and the install command follows `packageManager` when it is set. A documentation site (Docusaurus, VitePress, or Astro) next to the product is not scored as product security. If the scan matches no source files, demo exits 2 and does not write empty docs. The dependency graph and code health cover JavaScript/TypeScript, Python, Go, Java, and C#; a Kotlin, Scala, Rust, or Swift repository gets a "not supported yet" note on those pages, not a score. The local diff uses the cloned default branch (`origin/HEAD`), so a `master` or `trunk` repository is not reported as having no changes when `origin/main` does not exist.
+RepoLens scans a repository with local static analysis and writes architecture docs: modules, routes, a dependency graph, and code health. LLM wikis such as DeepWiki summarize that repo with a model, and prompt packers such as Repomix stuff the source into one prompt. RepoLens stays on your machine: deterministic, zero LLM tokens, no API keys, plus 7 MCP tools for Cursor, Claude, and VS Code.
 
-**[See it on real repos](https://chapibunny.github.io/repolens/)** — architecture pages RepoLens generated for Express, FastAPI, Django, Gin, mdBook, and other public projects. Deterministic mode, no API keys.
+```bash
+npx @chappibunny/repolens demo
+```
 
-🎬 **[Watch Demo Video](https://www.loom.com/share/8e077624e69f41319fd93acbbe03871e)** — See RepoLens generate docs in 60 seconds
+Excerpt from a two-file Express app. The scan is local, no API key is read, and no model is called:
+
+```text
+[RepoLens] Scanning repository...
+[RepoLens] Detected 2 modules, 2 files
+[RepoLens] Dependency graph: 1 edges across 2 files, no cycles
+[RepoLens] Code health: avg 95/100 across 2 files (0 hotspots)
+✓ Generated 16 documents in .repolens
+[RepoLens] Browse your docs: open the .repolens/ directory
+```
+
+The same graph is available to agents through `npx @chappibunny/repolens mcp`. The 7 tools are `get_system_overview`, `list_modules`, `get_api_surface`, `get_dependency_graph`, `get_architecture_diff`, `ask`, and `generate_docs`.
+
+**[See it on real repos](https://chapibunny.github.io/repolens/)**: architecture pages RepoLens generated for Express, FastAPI, Django, Gin, mdBook, and other public projects. Deterministic mode, no API keys.
+
+**[Watch Demo Video](https://www.loom.com/share/8e077624e69f41319fd93acbbe03871e)**: RepoLens generating docs in about 60 seconds.
 
 <table>
 <tr>
@@ -50,9 +60,14 @@ RepoLens scans your repository, generates living architecture documentation, and
 <details>
 <summary>🔍 <strong>Supported Languages</strong> (16 auto-detected)</summary>
 
-`JavaScript` `TypeScript` `Python` `Go` `Rust` `Java` `C` `C++` `C#` `Ruby` `PHP` `Swift` `Kotlin` `Scala` `Shell` `SQL`
+| Coverage | Languages |
+|---|---|
+| Import graph and code health | JavaScript, TypeScript, Python, Go, Java, C# |
+| Module and file map (no import graph yet) | Rust, Ruby, PHP, C, C++, Swift, Kotlin, Scala |
+| Detected when those files are in the scan | Shell, SQL |
 
-Plus framework detection: **Django** · **FastAPI** · **Flask** · **Gin** · **Echo** · **Fiber** · **Actix** · **Rocket** — and all major JS frameworks (React, Next.js, Vue, Angular, Express, NestJS, Svelte, etc.)
+For Rust, Ruby, PHP, C, C++, Swift, Kotlin, and Scala, the dependency graph and code health pages say the language is not supported yet. A score is printed only for JavaScript, TypeScript, Python, Go, Java, and C#. Framework and test-tool detection reads workspace packages and uv workspace members, as well as the root manifest: Django, FastAPI, Flask, Gin, Echo, Fiber, Actix, Rocket, React, Next.js, Vue, Angular, Express, NestJS, and Svelte.
+
 </details>
 
 ---
@@ -438,8 +453,9 @@ When you open a pull request, RepoLens posts:
 - **Request features**: Tell us what's missing
 - **Build plugins**: Extend RepoLens with custom renderers and publishers
 - **Share feedback**: `npx @chappibunny/repolens feedback`
+- **Good first issues**: Add a language import graph (Rust, Ruby, Kotlin, Swift, Scala, and the other map-only languages) or a framework route parser (FastAPI routers, TanStack file routes, and similar). Browse [`good first issue`](https://github.com/CHAPIBUNNY/repolens/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) tickets.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and the [AI Policy](AI_POLICY.md). AI-assisted PRs are welcome when disclosed, reviewed, and tested.
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [AI Policy](AI_POLICY.md). AI-assisted PRs are welcome when disclosed, reviewed, and tested. New contributors are welcome on those language and route-parser tickets.
 
 ---
 
