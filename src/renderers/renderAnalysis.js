@@ -6,6 +6,13 @@
 
 import { coverageNotice } from "../analyzers/language-coverage.js";
 
+function typeOnlyReasonLabel(reason) {
+  if (reason === "inferred") return "inferred";
+  if (reason === "jsdoc") return "jsdoc";
+  if (reason === "deferred") return "deferred";
+  return "syntax";
+}
+
 export function renderGraphQLSchema(graphqlResult) {
   if (!graphqlResult?.detected) {
     return [
@@ -430,6 +437,7 @@ export function renderDependencyGraph(depResult) {
     lines.push(`**${reports.length}** cycle${reports.length === 1 ? " closes" : "s close"} only through type-only imports. The compiler removes those imports, so there is no runtime cycle. They are not counted as circular dependencies and do not lower the health score. Priority: Low — type-only imports; verify.`);
     lines.push("");
     lines.push("A type-only import is `import type`, `export type`, or an import list whose names are all marked `type` (*syntax*), a Python import under `if TYPE_CHECKING:` (*syntax*), or in TypeScript files an import whose names are interfaces or type aliases, or are used only in type positions (*inferred*). Inference is off under `verbatimModuleSyntax`, `preserveValueImports`, `importsNotUsedAsValues: \"preserve\"`, or `erasableSyntaxOnly`, which keep the import at runtime.");
+    lines.push("A side-effect import of a file that contains only comments or JSDoc declarations (`@typedef`, `@callback`), including a file that only imports another such file, is type-only (jsdoc). That file is not a runtime architecture hub and is not flagged to consider splitting.");
     lines.push("");
     const limit = Math.min(reports.length, 20);
     for (let i = 0; i < limit; i++) {
@@ -438,7 +446,7 @@ export function renderDependencyGraph(depResult) {
       lines.push(`${i + 1}. \`${pathText}\``);
       const links = Array.isArray(report.typeOnlyLinks) ? report.typeOnlyLinks : [];
       if (links.length > 0) {
-        const text = links.map((link) => `\`${link.from}\` → \`${link.to}\` (${link.reason === "inferred" ? "inferred" : "syntax"})`).join("; ");
+        const text = links.map((link) => `\`${link.from}\` → \`${link.to}\` (${typeOnlyReasonLabel(link.reason)})`).join("; ");
         lines.push(`   Type-only link${links.length === 1 ? "" : "s"}: ${text}`);
       }
     }

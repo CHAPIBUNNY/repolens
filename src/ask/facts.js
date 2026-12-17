@@ -1,6 +1,8 @@
 import { analyzeComplexity, computeCodeHealth } from "../analyzers/complexity-analyzer.js";
 import { coverageLine } from "../analyzers/language-coverage.js";
 import { analyzeDependencyGraph } from "../analyzers/dependency-graph.js";
+import { importLooksLikeHttp, projectHasHttpApiEvidence } from "../analyzers/domain-inference.js";
+import { describeOnboardingModule } from "../ai/generate-sections.js";
 import { scanRepo } from "../core/scan.js";
 
 function moduleForFile(file, modules) {
@@ -25,12 +27,25 @@ function moduleForFile(file, modules) {
  * Graph facts for grounded answers. File contents are not included.
  */
 export function buildAskFacts(scan, graph, health) {
+  const projectHttp = projectHasHttpApiEvidence({
+    frameworks: scan?.metadata?.frameworks,
+    api: scan?.api,
+  });
+  const moduleImportsHttp = (mod) => {
+    const key = String(mod.key || "");
+    return (graph?.nodes || []).some((node) => {
+      const file = String(node.file || node.key || "").replace(/\\/g, "/");
+      const inModule = file === key || file.startsWith(`${key}/`) || node.key === key;
+      return inModule && (node.externalImports || []).some((name) => importLooksLikeHttp(name));
+    });
+  };
   const modules = (scan?.modules || []).map((mod) => ({
     key: mod.key,
     fileCount: mod.fileCount || 0,
     flat: Boolean(mod.flat),
     goPackage: Boolean(mod.goPackage),
     goMain: Boolean(mod.goMain),
+    role: describeOnboardingModule(mod.key, { http: projectHttp || moduleImportsHttp(mod) }),
   }));
   const nodes = (graph?.nodes || []).map((node) => ({
     key: node.key,
@@ -83,6 +98,11 @@ export function buildAskFacts(scan, graph, health) {
       key: hub.key,
       importedBy: hub.importedBy,
     })),
+    typeOnlyEdges: (graph?.typeOnlyEdges || []).map((edge) => ({
+      from: edge.from,
+      to: edge.to,
+      reason: edge.reason || "syntax",
+    })),
     orphans: (graph?.orphanFiles || []).map((node) => ({
       key: node.key,
       file: node.file || node.key,
@@ -117,6 +137,7 @@ export function factsForModel(facts) {
       fileCount: mod.fileCount,
       goPackage: mod.goPackage,
       goMain: mod.goMain,
+      role: mod.role,
     })),
     edges: (facts.edges || []).slice(0, 250).map((edge) => ({
       from: edge.from,

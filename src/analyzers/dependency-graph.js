@@ -10,6 +10,8 @@
 // `import type` / `export type` / all-`type` specifier lists (syntax), and imports the
 // TypeScript compiler removes because every binding is used only as a type or names
 // an interface or type alias (inferred, see ts-elision.js).
+// A side-effect import of a comment-only or JSDoc-only file is also type-only
+// (reason `jsdoc`, see doc-only.js). That file is not a runtime architecture hub.
 // Cycle priority is in cycle-priority.js: mutual recursion, type-only cycles, and
 // Python deferred-import cycles are not "Priority: High refactor". Large
 // multi-module runtime cycles stay high.
@@ -46,6 +48,7 @@ import { computeLanguageCoverage, coverageLine } from "./language-coverage.js";
 import { excludeDocsSiteFiles } from "../core/docs-site.js";
 import { listWorkspacePackages } from "./workspace-packages.js";
 import { usageByName, declaredKinds, createElisionSettings, isTypeScriptFile } from "./ts-elision.js";
+import { classifyDocOnlyCandidate } from "./doc-only.js";
 import { createAliasResolver } from "./path-aliases.js";
 import {
   classifyRuntimeCycles,
@@ -74,6 +77,14 @@ function isGoTestFile(file) {
 
 function isRelativeImport(specifier) {
   return specifier.startsWith("./") || specifier.startsWith("../");
+}
+
+function preferTypeReason(current, next) {
+  const rank = { jsdoc: 3, syntax: 2, inferred: 1 };
+  const nextRank = rank[next] || 0;
+  const currentRank = rank[current] || 0;
+  if (!current || nextRank >= currentRank) return next || "syntax";
+  return current;
 }
 
 function resolveImportPath(importerFile, specifier) {
@@ -433,8 +444,8 @@ export async function analyzeDependencyGraph(files, repoRoot, { coverageFiles = 
       return;
     }
     if (record.deferred) return;
-    // "syntax" (`import type` / TYPE_CHECKING) wins over "inferred" when both reach the same file.
-    if (reason === "syntax" || !record.typeOnlyReason) record.typeOnlyReason = reason || "syntax";
+    // jsdoc (comment-only target) wins over syntax, which wins over inferred.
+    record.typeOnlyReason = preferTypeReason(record.typeOnlyReason, reason || "syntax");
   }
 
   // TypeScript import elision. Contents and declared kinds are cached per file.
@@ -488,6 +499,62 @@ export async function analyzeDependencyGraph(files, repoRoot, { coverageFiles = 
     });
   }
 
+  // Comment-only / JSDoc-only files, including a file whose only runtime
+  // statement is a side-effect import of another such file.
+  const docOnlyKeys = new Set();
+  if (jsFiles.length > 0) {
+    const docInfo = new Map();
+    for (const file of jsFiles) {
+      const key = normalizeFileKey(file);
+      const classified = classifyDocOnlyCandidate(await contentOf(key));
+      if (!classified.candidate) {
+        docInfo.set(key, { candidate: false, deps: [] });
+        continue;
+      }
+      const deps = [];
+      let blocked = false;
+      for (const specifier of classified.runtimeSpecifiers) {
+        if (!isRelativeImport(specifier)) {
+          blocked = true;
+          break;
+        }
+        const toKey = resolveImportPath(file, specifier);
+        if (!toKey || !allFileKeys.has(toKey) || toKey === key) {
+          blocked = true;
+          break;
+        }
+        deps.push(toKey);
+      }
+      docInfo.set(key, { candidate: !blocked, deps: blocked ? [] : deps });
+    }
+    const docMemo = new Map();
+    const visitDocOnly = (key, stack) => {
+      if (docMemo.has(key)) return docMemo.get(key);
+      const row = docInfo.get(key);
+      if (!row?.candidate) {
+        docMemo.set(key, false);
+        return false;
+      }
+      // A loop of imports is a runtime cycle. Doc-only files have to bottom
+      // out in a file with no runtime import (comments or type declarations only).
+      if (stack.has(key)) return false;
+      stack.add(key);
+      for (const dep of row.deps) {
+        if (!visitDocOnly(dep, stack)) {
+          stack.delete(key);
+          docMemo.set(key, false);
+          return false;
+        }
+      }
+      stack.delete(key);
+      docMemo.set(key, true);
+      return true;
+    };
+    for (const key of docInfo.keys()) {
+      if (visitDocOnly(key, new Set())) docOnlyKeys.add(key);
+    }
+  }
+
   const resolveAlias = createAliasResolver(repoRoot);
   for (const file of jsFiles) {
     const content = await readFileSafe(path.join(repoRoot, file));
@@ -532,6 +599,18 @@ export async function analyzeDependencyGraph(files, repoRoot, { coverageFiles = 
         typeOnly = true;
         reason = "inferred";
       }
+      if (!typeOnly && (docOnlyKeys.has(toKey) || docOnlyKeys.has(fromKey))) {
+        // emitDecoratorMetadata keeps a value import of a types-only file in a
+        // decorated TypeScript module. A side-effect import of a JSDoc file does not.
+        const decoratedKeep = isTypeScriptFile(file)
+          && imported.kind !== "side-effect"
+          && state.settings?.decoratorMetadata
+          && state.usage?.decorators;
+        if (!decoratedKeep) {
+          typeOnly = true;
+          reason = "jsdoc";
+        }
+      }
       const id = `${fromKey}->${toKey}`;
       let slot = grouped.get(id);
       if (!slot) {
@@ -541,8 +620,8 @@ export async function analyzeDependencyGraph(files, repoRoot, { coverageFiles = 
       if (!typeOnly) {
         slot.typeOnly = false;
         for (const binding of imported.names || []) slot.names.add(binding);
-      } else if (reason === "syntax" || !slot.reason) {
-        slot.reason = reason;
+      } else if (slot.typeOnly) {
+        slot.reason = preferTypeReason(slot.reason, reason || "syntax");
       }
     }
     for (const slot of grouped.values()) {
