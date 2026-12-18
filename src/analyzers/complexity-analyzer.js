@@ -507,8 +507,8 @@ export function computeCodeHealth(complexityResult, depGraph, jsdocResult, secur
     });
   }
 
-  // Sort by score ascending (worst first)
-  modules.sort((a, b) => a.score - b.score);
+  // Worst score first. Path breaks ties so two runs print the same rows.
+  modules.sort((a, b) => a.score - b.score || String(a.file).localeCompare(String(b.file)));
 
   // Aggregate stats
   const totalFiles = modules.length;
@@ -519,7 +519,10 @@ export function computeCodeHealth(complexityResult, depGraph, jsdocResult, secur
   for (const m of modules) gradeDistribution[m.grade]++;
 
   const topComplexFunctions = [...complexityResult.functions]
-    .sort((a, b) => b.complexity - a.complexity)
+    .sort((a, b) => b.complexity - a.complexity
+      || String(a.file).localeCompare(String(b.file))
+      || String(a.name).localeCompare(String(b.name))
+      || (a.line || 0) - (b.line || 0))
     .slice(0, 15);
 
   const hotspots = modules.filter(m => m.score < 60).slice(0, 20);

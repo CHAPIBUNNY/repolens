@@ -374,15 +374,18 @@ export function renderApiSurface(cfg, scan, jsdocResult = null) {
         byFile[exp.source].push(exp);
       }
 
-      // Show up to 30 documented functions to avoid overwhelming output
+      // Show up to 30 documented functions to avoid overwhelming output.
+      // File and export order is sorted: discovery order is not stable.
       let shown = 0;
       const maxToShow = 30;
-      
-      for (const [file, exports] of Object.entries(byFile)) {
+
+      const files = Object.keys(byFile).sort((a, b) => a.localeCompare(b));
+      for (const file of files) {
         if (shown >= maxToShow) break;
-        
+
         lines.push(`#### \`${file}\``, ``);
-        
+
+        const exports = [...byFile[file]].sort((a, b) => String(a.name).localeCompare(String(b.name)) || (a.line || 0) - (b.line || 0));
         for (const exp of exports) {
           if (shown >= maxToShow) break;
           shown++;

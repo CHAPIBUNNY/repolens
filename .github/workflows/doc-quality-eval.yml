@@ -1,0 +1,91 @@
+name: Doc quality
+
+# Offline scorecard on pull requests and manual dispatch.
+# Pinned real-repository benchmark on the weekly schedule and manual dispatch.
+# The scorecard is an artifact and is also written to the job summary.
+
+on:
+  workflow_dispatch:
+  pull_request:
+  schedule:
+    - cron: "41 7 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Score fixtures and this repository
+        run: npm run eval:docs
+
+      - name: Upload the scorecard
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: doc-quality-offline
+          path: eval/out/
+          if-no-files-found: warn
+
+      - name: Write the job summary
+        if: always()
+        run: |
+          if [ -f eval/out/scorecard.md ]; then
+            cat eval/out/scorecard.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  benchmark:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Score pinned repositories
+        run: npm run eval:docs:benchmark
+
+      - name: Upload the scorecard
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: doc-quality-benchmark
+          path: eval/out/
+          if-no-files-found: warn
+
+      - name: Write the job summary
+        if: always()
+        run: |
+          if [ -f eval/out/scorecard.md ]; then
+            cat eval/out/scorecard.md >> "$GITHUB_STEP_SUMMARY"
+          fi
