@@ -32,8 +32,19 @@ npm test
 - Watch mode and migration (including e2e)
 - Robustness (timeout, partial-publish, error isolation)
 - MCP tools, the docs badge, the code-health badge, the architecture pull request comment, the GitHub App webhook, the GitHub Action input checks, and registry metadata
+- Doc-quality evaluator (`tests/doc-quality-eval.test.js`): structural completeness, path citations, label honesty, graph consistency, and two-run determinism
 
 `npm test` prints the current pass count.
+
+## Doc quality evaluation
+
+`npm run eval:docs` generates deterministic Markdown for this repository and four local fixtures (a library, an Express API, an npm workspaces monorepo, and a Ruby repository). AI is forced off, so the run does not call a network provider. It writes `eval/out/scorecard.md` and `eval/out/scorecard.json` (gitignored) and exits non-zero when a score is below its threshold or an error finding is present.
+
+The scorecard covers five dimensions: structural completeness, citation and path accuracy, label honesty (including "not supported yet" on an unsupported language, and generic "Application module" roles), graph consistency (load-time, type-only, and deferred cycles, plus `ask` when a graph was built), and byte-for-byte stability across two generations.
+
+`npm run eval:docs:benchmark` shallow-clones the pinned commits in `eval/manifest.json` (isomorphic-git, python-attrs/attrs, TanStack/query, plus gallery repositories for Go, Java, and Ruby). It uses the same scorer. When `eval/baseline.json` exists, a drop larger than that file's tolerance fails the run. `--write-baseline` records the scores from the current run.
+
+`.github/workflows/doc-quality-eval.yml` runs the offline scorecard on pull requests and on manual dispatch. The pinned benchmark runs on a weekly schedule and on manual dispatch. Each job uploads the scorecard and appends it to the job summary.
 
 ## Test Package Installation Locally
 

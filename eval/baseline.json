@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "tolerance": 5,
+  "repos": {
+    "isomorphic-git": {
+      "overall": 90
+    },
+    "attrs": {
+      "overall": 98
+    },
+    "tanstack-query": {
+      "overall": 87
+    },
+    "gin": {
+      "overall": 100
+    },
+    "gson": {
+      "overall": 91
+    },
+    "rack": {
+      "overall": 100
+    }
+  }
+}

@@ -845,7 +845,8 @@ export async function listMatchedFiles(cfg) {
   });
   const keepDevArtifacts = cfg.scan?.include_dev_artifacts === true;
   return files.filter((file) => (keepDevArtifacts || !isDefaultDevArtifact(file))
-    && isInsideRoot(rootResolved, path.resolve(rootResolved, file)));
+    && isInsideRoot(rootResolved, path.resolve(rootResolved, file)))
+    .sort((a, b) => a.localeCompare(b));
 }
 
 export async function scanRepo(cfg) {

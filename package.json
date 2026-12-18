@@ -82,6 +82,8 @@
     "test": "NODE_ENV=test vitest run --no-watch --reporter=verbose",
     "pack:check": "npm pack",
     "audit:runtime": "node scripts/audit-runtime.js",
+    "eval:docs": "node eval/run.js",
+    "eval:docs:benchmark": "node eval/benchmark.js",
     "release:check": "npm test && npm run audit:runtime && npm pack --dry-run",
     "test:install": "./test-install.sh",
     "release:patch": "npm version patch",
