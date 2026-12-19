@@ -372,6 +372,7 @@ Planned in this order:
 6. [ ] Security boundary validation
 7. [ ] Interactive HTML documentation output
 8. [ ] Architecture decision records (ADR) generation
+9. [ ] Hardening, fixing, and upgrading routines (ongoing maintenance once roadmap items 1 through 8 are reached)
 
 The numbered list above stays in that order. These gap-test leftovers are not inserted into it:
 
