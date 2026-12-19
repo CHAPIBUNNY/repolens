@@ -24,6 +24,7 @@ import {
   externalPackageName,
   extractPythonImports,
   extractGoImports,
+  extractRustImports,
   indexPythonModules,
   resolvePythonImport,
   goPackageDir,
@@ -62,6 +63,7 @@ import {
 const JS_EXTENSIONS = new Set([".js", ".ts", ".jsx", ".tsx", ".mjs", ".cjs"]);
 const PY_EXTENSIONS = new Set([".py", ".pyw"]);
 const GO_EXTENSIONS = new Set([".go"]);
+const RUST_EXTENSIONS = new Set([".rs"]);
 
 async function readFileSafe(filePath) {
   try {
@@ -278,6 +280,83 @@ function aggregateHubs(nodes, fileKeyToFile, modulePath, hubThreshold) {
     .slice(0, 10);
 }
 
+function rustDirOf(posixPath) {
+  const dir = path.posix.dirname(posixPath);
+  return dir === "." ? "" : dir;
+}
+
+function rustChild(dir, name) {
+  return dir ? `${dir}/${name}` : name;
+}
+
+function rustParent(dir) {
+  return dir ? rustDirOf(dir) : "";
+}
+
+// Directory whose child modules live beside this file: foo.rs has children in foo/,
+// while mod.rs, lib.rs and main.rs keep them in their own directory.
+function rustModuleDir(posixFile) {
+  const dir = rustDirOf(posixFile);
+  const base = path.posix.basename(posixFile, ".rs");
+  return ["mod", "lib", "main"].includes(base) ? dir : rustChild(dir, base);
+}
+
+// The directory holding the crate root (lib.rs or main.rs) that owns this file.
+function rustCrateRoot(posixFile, fileSet) {
+  let dir = rustDirOf(posixFile);
+  for (;;) {
+    if (fileSet.has(rustChild(dir, "lib.rs")) || fileSet.has(rustChild(dir, "main.rs"))) return dir;
+    if (!dir) return rustDirOf(posixFile);
+    dir = rustParent(dir);
+  }
+}
+
+// Walks a Rust path from a module directory. Each segment that names a module file
+// (foo.rs or foo/mod.rs) moves into it; the walk stops at the first item, so
+// `crate::a::B` resolves to a.rs. Returns the deepest module file, or null.
+function resolveRustPath(startDir, segs, fileSet) {
+  let dir = startDir;
+  let found = null;
+  for (const seg of segs) {
+    if (!seg || seg === "self") continue;
+    if (seg === "super") {
+      dir = rustParent(dir);
+      continue;
+    }
+    if (seg === "*") break;
+    const asFile = `${rustChild(dir, seg)}.rs`;
+    if (fileSet.has(asFile)) {
+      found = asFile;
+      dir = rustChild(dir, seg);
+      continue;
+    }
+    const asMod = `${rustChild(dir, seg)}/mod.rs`;
+    if (fileSet.has(asMod)) {
+      found = asMod;
+      dir = rustChild(dir, seg);
+      continue;
+    }
+    break;
+  }
+  return found;
+}
+
+// Workspace member crates: package name (with - as _) → directory of its src/.
+// A `use other_crate::...` naming one of these is an internal edge.
+async function loadRustWorkspaceCrates(files, repoRoot) {
+  const crates = new Map();
+  for (const file of files) {
+    const posix = String(file).replace(/\\/g, "/");
+    if (path.posix.basename(posix) !== "Cargo.toml") continue;
+    const text = await readFileSafe(path.join(repoRoot, file));
+    const match = /^\[package\][^[]*?^\s*name\s*=\s*"([^"]+)"/m.exec(text);
+    if (!match) continue;
+    const dir = rustDirOf(posix);
+    crates.set(match[1].replace(/-/g, "_"), rustChild(dir, "src"));
+  }
+  return crates;
+}
+
 function goDirOf(file) {
   const dir = path.posix.dirname(String(file || "").replace(/\\/g, "/"));
   return dir === "." ? "" : dir;
@@ -309,7 +388,8 @@ export async function analyzeDependencyGraph(files, repoRoot, { coverageFiles = 
   // cycle search must not.
   const javaFiles = files.filter((file) => isJavaFile(file) && !isJavaMetadataFile(file)).sort();
   const csFiles = files.filter((file) => isCSharpFile(file) && !isGeneratedCSharpFile(file)).sort();
-  const codeFiles = [...jsFiles, ...pyFiles, ...goFiles, ...javaFiles, ...csFiles];
+  const rustFiles = files.filter((file) => RUST_EXTENSIONS.has(path.extname(file))).sort();
+  const codeFiles = [...jsFiles, ...pyFiles, ...goFiles, ...rustFiles, ...javaFiles, ...csFiles];
 
   if (codeFiles.length === 0) return result;
 
@@ -691,6 +771,40 @@ export async function analyzeDependencyGraph(files, repoRoot, { coverageFiles = 
       if (toEdge === fromEdge) continue;
       goPkgAdj.get(fromEdge).add(toEdge);
       if (!goPkgAdj.has(toEdge)) goPkgAdj.set(toEdge, new Set());
+    }
+  }
+
+  // Rust: `mod name;` and `use crate::` / `super::` / `self::` / member-crate paths become
+  // file edges. Standard and external crates are not in the repository, so they add no edge.
+  const rustFileSet = new Set(rustFiles.map((file) => String(file).replace(/\\/g, "/")));
+  const rustCrates = await loadRustWorkspaceCrates(files, repoRoot);
+  for (const file of rustFiles) {
+    const posixFile = String(file).replace(/\\/g, "/");
+    const content = await readFileSafe(path.join(repoRoot, file));
+    if (!content) continue;
+    const fromKey = normalizeFileKey(file);
+    const ownModDir = rustModuleDir(posixFile);
+    const { modules, uses } = extractRustImports(content);
+    for (const name of modules) {
+      const target = resolveRustPath(ownModDir, [name], rustFileSet);
+      if (target && target !== posixFile) addEdge(fromKey, normalizeFileKey(target));
+    }
+    for (const usePath of uses) {
+      const segs = usePath.split("::").filter(Boolean);
+      let start;
+      if (segs[0] === "crate") {
+        start = rustCrateRoot(posixFile, rustFileSet);
+        segs.shift();
+      } else if (segs[0] === "self" || segs[0] === "super") {
+        start = ownModDir;
+      } else if (rustCrates.has(segs[0])) {
+        start = rustCrates.get(segs[0]);
+        segs.shift();
+      } else {
+        continue;
+      }
+      const target = resolveRustPath(start, segs, rustFileSet);
+      if (target && target !== posixFile) addEdge(fromKey, normalizeFileKey(target));
     }
   }
 

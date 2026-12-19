@@ -984,3 +984,81 @@ export function parseGoModule(text) {
   const match = String(text || "").match(/^\s*module\s+(\S+)/m);
   return match ? match[1] : null;
 }
+
+// Rust. `mod name;` names a child module file. `use` paths start at `crate::`,
+// `super::`, `self::`, a workspace member crate, or an external crate. Comments and
+// string literals are blanked first so text inside them is never read as code.
+function blankRustNoise(source) {
+  const out = [];
+  const n = source.length;
+  let i = 0;
+  const blank = (from, to) => out.push(source.slice(from, to).replace(/[^\n]/g, " "));
+  while (i < n) {
+    const ch = source[i];
+    if (ch === "/" && source[i + 1] === "/") {
+      let j = source.indexOf("\n", i);
+      if (j === -1) j = n;
+      blank(i, j);
+      i = j;
+    } else if (ch === "/" && source[i + 1] === "*") {
+      let depth = 1;
+      let j = i + 2;
+      while (j < n && depth > 0) {
+        if (source[j] === "/" && source[j + 1] === "*") { depth += 1; j += 2; }
+        else if (source[j] === "*" && source[j + 1] === "/") { depth -= 1; j += 2; }
+        else j += 1;
+      }
+      blank(i, j);
+      i = j;
+    } else if (ch === '"') {
+      let j = i + 1;
+      while (j < n && source[j] !== '"') j += source[j] === "\\" ? 2 : 1;
+      j = Math.min(j + 1, n);
+      blank(i, j);
+      i = j;
+    } else if (ch === "'" && /^'(\\.[^']*|[^\\'\n])'/.test(source.slice(i, i + 12))) {
+      const m = /^'(\\.[^']*|[^\\'\n])'/.exec(source.slice(i, i + 12));
+      blank(i, i + m[0].length);
+      i += m[0].length;
+    } else {
+      out.push(ch);
+      i += 1;
+    }
+  }
+  return out.join("");
+}
+
+const RUST_VIS = String.raw`(?:pub(?:\s*\([^)]*\))?\s+)?`;
+const RUST_MOD_DECL = new RegExp(String.raw`(?:^|[;{}\]\s])${RUST_VIS}mod\s+([A-Za-z_]\w*)\s*;`, "g");
+const RUST_USE_DECL = new RegExp(String.raw`(?:^|[;{}\]\s])${RUST_VIS}use\s+([^;]+);`, "g");
+
+// `use a::{b, c::{d, e}}` becomes `a::b`, `a::c::d`, `a::c::e`. `as` renames are dropped.
+export function expandRustUse(text) {
+  const cleaned = text.replace(/\s+as\s+[A-Za-z_]\w*/g, "").replace(/\s+/g, "");
+  const brace = cleaned.indexOf("{");
+  if (brace === -1) return [cleaned];
+  const prefix = cleaned.slice(0, brace);
+  const inner = cleaned.slice(brace + 1, cleaned.lastIndexOf("}"));
+  const items = [];
+  let depth = 0;
+  let start = 0;
+  for (let k = 0; k < inner.length; k += 1) {
+    if (inner[k] === "{") depth += 1;
+    else if (inner[k] === "}") depth -= 1;
+    else if (inner[k] === "," && depth === 0) {
+      items.push(inner.slice(start, k));
+      start = k + 1;
+    }
+  }
+  items.push(inner.slice(start));
+  return items.filter(Boolean).flatMap((item) => expandRustUse(prefix + item));
+}
+
+export function extractRustImports(source) {
+  const code = blankRustNoise(source);
+  const modules = [];
+  const uses = [];
+  for (const m of code.matchAll(RUST_MOD_DECL)) modules.push(m[1]);
+  for (const m of code.matchAll(RUST_USE_DECL)) uses.push(...expandRustUse(m[1]));
+  return { modules, uses };
+}

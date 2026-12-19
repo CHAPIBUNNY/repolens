@@ -534,7 +534,7 @@ describe("Java and C# code health", () => {
 
 describe("coverage and path roles", () => {
   it("analyzes .java and .cs, labels Kotlin and Scala, and ignores Gradle build scripts", () => {
-    expect(ANALYZED_LANGUAGES_TEXT).toBe("JavaScript/TypeScript, Python, Go, Java, and C#");
+    expect(ANALYZED_LANGUAGES_TEXT).toBe("JavaScript/TypeScript, Python, Go, Rust, Java, and C#");
     expect(computeLanguageCoverage(["src/A.java", "src/B.cs"]).status).toBe("full");
     expect(computeLanguageCoverage(["build.gradle.kts", "settings.gradle.kts", "src/main/java/A.java"]).status).toBe("full");
     const mixed = computeLanguageCoverage(["src/main/java/A.java", "src/main/kotlin/B.kt", "src/main/scala/C.scala"]);
