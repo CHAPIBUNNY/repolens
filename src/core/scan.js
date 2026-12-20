@@ -4,6 +4,7 @@ import path from "node:path";
 import { info, warn } from "../utils/logger.js";
 import { trackScan } from "../utils/telemetry.js";
 import { detectMonorepo } from "../analyzers/monorepo-detector.js";
+import { stripCLike } from "../analyzers/java-csharp.js";
 import { isInsideRoot } from "../utils/safe-path.js";
 import { isDevArtifactPath, isNonProductPath, isTestPath, isToolingPath } from "../utils/path-roles.js";
 import { isDefaultDevArtifact, resolveUserScanIgnore } from "./scan-defaults.js";
@@ -772,6 +773,89 @@ function extractExpressRoutes(content) {
   return routes;
 }
 
+function joinJavalinPaths(prefix, routePath) {
+  const base = String(prefix || "").replace(/\/+$/, "");
+  const pathPart = String(routePath || "").startsWith("/") ? String(routePath) : `/${routePath}`;
+  if (!base) return pathPart;
+  const withSlash = base.startsWith("/") ? base : `/${base}`;
+  return pathPart === "/" ? withSlash : `${withSlash}${pathPart}`;
+}
+
+function matchingDelimiter(code, openIndex, open, close) {
+  let depth = 0;
+  for (let i = openIndex; i < code.length; i += 1) {
+    if (code[i] === open) depth += 1;
+    else if (code[i] === close) {
+      depth -= 1;
+      if (depth === 0) return i;
+    }
+  }
+  return code.length - 1;
+}
+
+function normalizeJavalinPath(routePath) {
+  return routePath
+    .replace(/\{([A-Za-z0-9_]+)\}/g, ":$1")
+    .replace(/<([A-Za-z0-9_]+)>/g, ":$1");
+}
+
+/**
+ * Javalin route calls in a .java file, only when the file imports io.javalin.
+ * Comments and string literals are masked with stripCLike so commented-out
+ * routes and route-shaped strings are ignored; the path is read from source.
+ */
+export function extractJavalinRoutes(content) {
+  const source = String(content || "");
+  const code = stripCLike(source, "java");
+  if (!/^\s*import\s+(?:static\s+)?io\.javalin\b/m.test(code)) return [];
+
+  const scopes = [];
+  const prefixPattern = /\bpath\s*\(\s*"((?:[^"\\\n]|\\.)+)"\s*,\s*(?:\(\s*\)|[A-Za-z_$][\w$]*)\s*->/g;
+  let prefixMatch;
+  while ((prefixMatch = prefixPattern.exec(source)) !== null) {
+    if (code[prefixMatch.index] === " " || code[prefixMatch.index] === "\n") continue;
+    if (!isExpressPath(prefixMatch[1])) continue;
+    const bodyStart = prefixMatch.index + prefixMatch[0].length;
+    let body = bodyStart;
+    while (body < code.length && /\s/.test(code[body])) body += 1;
+    let end;
+    if (code[body] === "{") {
+      end = matchingDelimiter(code, body, "{", "}");
+    } else {
+      const openParen = source.indexOf("(", prefixMatch.index);
+      if (openParen === -1) continue;
+      end = matchingDelimiter(code, openParen, "(", ")");
+    }
+    scopes.push({ start: bodyStart, end, prefix: prefixMatch[1] });
+  }
+
+  const routes = [];
+  const methodsByPath = new Map();
+  const callPattern = /(?:\.\s*)?\b(get|post|put|patch|delete|head|options)\s*\(\s*"((?:[^"\\\n]|\\.)+)"\s*,/g;
+  let match;
+  while ((match = callPattern.exec(source)) !== null) {
+    if (code[match.index] === " " || code[match.index] === "\n") continue;
+    const [, method, rawPath] = match;
+    const containers = scopes
+      .filter((scope) => match.index > scope.start && match.index < scope.end)
+      .sort((a, b) => a.start - b.start);
+    let prefix = "";
+    for (const scope of containers) prefix = joinJavalinPaths(prefix, scope.prefix);
+    const routePath = normalizeJavalinPath(joinJavalinPaths(prefix, rawPath));
+    if (!isExpressPath(routePath)) continue;
+    const upper = method.toUpperCase();
+    const existing = methodsByPath.get(routePath);
+    if (existing) {
+      if (!existing.includes(upper)) existing.push(upper);
+    } else {
+      const methods = [upper];
+      methodsByPath.set(routePath, methods);
+      routes.push({ path: routePath, methods });
+    }
+  }
+  return routes;
+}
+
 function extractReactRoutes(content, file) {
   const routes = [];
   const lines = content.split("\n");
@@ -1011,6 +1095,21 @@ export async function scanRepo(cfg) {
     }
   }
 
+  // Extract Javalin routes from Java files that import io.javalin.
+  for (const file of files) {
+    if (isNonProductPath(file) || skipDocsRoute(file)) continue;
+    if (!norm(file).toLowerCase().endsWith(".java")) continue;
+    const content = await readFileSafe(path.join(repoRoot, file));
+    for (const route of extractJavalinRoutes(content)) {
+      api.push({
+        file,
+        path: route.path,
+        methods: route.methods,
+        framework: "Javalin"
+      });
+    }
+  }
+
   const pageFiles = files.filter((file) => isNextPage(file) && !isNonProductPath(file) && !skipDocsRoute(file));
   const pages = pageFiles.map((file) => ({
     file,
@@ -1048,6 +1147,9 @@ export async function scanRepo(cfg) {
 
   // Extract repository metadata (pass files for language detection)
   const metadata = await extractRepoMetadata(repoRoot, files);
+  if (api.some((route) => route.framework === "Javalin") && !metadata.frameworks.includes("Javalin")) {
+    metadata.frameworks.push("Javalin");
+  }
   // Nested packages in a Go library are library packages. A `package main`
   // command stays a command. An application keeps keyword labels. The catalog
   // still calls a non-main Go package with no keyword "Go library package",

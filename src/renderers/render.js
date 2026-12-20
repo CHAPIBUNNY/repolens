@@ -291,7 +291,7 @@ export function renderApiSurface(cfg, scan, jsdocResult = null) {
 
   if (!scan.api.length) {
     lines.push(
-      `No HTTP API routes were detected. RepoLens reads Next.js API routes and Express-style \`app.get(...)\` / \`router.post(...)\` handlers in JavaScript and TypeScript; libraries and CLIs usually have none.`,
+      `No HTTP API routes were detected. RepoLens reads Next.js API routes, Express-style \`app.get(...)\` / \`router.post(...)\` handlers in JavaScript and TypeScript, and Javalin route calls in Java files that import \`io.javalin\`; libraries and CLIs usually have none.`,
       ``
     );
   } else {
@@ -509,7 +509,7 @@ export function renderRouteMap(cfg, scan, aiContext = null) {
     const isLibrary = isLibraryProject(aiContext) || patterns.some(p => p.toLowerCase().includes("library") || p.toLowerCase().includes("shared"));
     const techStack = aiContext?.techStack || {};
     const hasWebFramework = (techStack.frameworks || []).some(f =>
-      /next|react|vue|angular|express|fastify|hono|koa|django|flask|rails|spring/i.test(f)
+      /next|react|vue|angular|express|fastify|hono|koa|django|flask|rails|spring|javalin/i.test(f)
     );
 
     lines.push(
@@ -543,6 +543,7 @@ export function renderRouteMap(cfg, scan, aiContext = null) {
         `| Next.js | \`pages/\` and \`app/\` directories | Supported |`,
         `| Next.js API | \`pages/api/\` and App Router | Supported |`,
         `| Express.js | \`app.get\`, \`router.post\`, etc. | Supported |`,
+        `| Javalin | \`app.get\`, \`post\`, etc. in \`.java\` files importing \`io.javalin\` | Supported |`,
         `| Fastify | \`fastify.get\`, \`fastify.post\`, etc. | Supported |`,
         `| Hono | \`app.get\`, \`app.post\`, etc. | Supported |`,
         `| React Router | \`<Route>\` components | Supported |`,

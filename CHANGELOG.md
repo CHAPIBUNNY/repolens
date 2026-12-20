@@ -2,6 +2,12 @@
 
 All notable changes to RepoLens will be documented in this file.
 
+## Unreleased
+
+### Added
+
+- Javalin route detection in `.java` files that import `io.javalin`. `get`, `post`, `put`, `patch`, `delete`, `head` and `options` calls with static paths appear on the API Surface and Route Map pages, with `{id}` and `<path>` parameters shown as `:id` and `:path` and braced `path("/prefix", () -> { ... })` groups included. Tests, examples, comments and string literals are skipped, and Javalin is listed in the tech stack when routes are found.
+
 ## 1.20.3 (2026-12-17)
 
 Honesty fixes from isomorphic-git/isomorphic-git. `configVersion` stays 1. `ask --json` is still `{question, answer, citations, mode}`.
