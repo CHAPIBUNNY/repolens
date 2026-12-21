@@ -6,6 +6,7 @@ import { loadConfig } from "../core/config.js";
 import { detectRepoLanguages } from "../core/languages.js";
 import { scanRepo } from "../core/scan.js";
 import { detectProjectName } from "../utils/project-name.js";
+import { isInsideRoot } from "../utils/safe-path.js";
 import { sanitizeSecrets } from "../utils/secrets.js";
 import { matchLocalRef, readRepoManifests } from "./manifests.js";
 import { resolveRepoList } from "./paths.js";
@@ -26,12 +27,9 @@ function displayPath(root, cwd) {
 
 async function configForRepo(root) {
   const configPath = path.join(root, ".repolens.yml");
-  try {
-    await fs.access(configPath);
-  } catch {
-    return detectedConfig(root, configPath);
-  }
-  const cfg = await loadConfig(configPath);
+  const contained = await configInsideRepo(root);
+  if (!contained) return detectedConfig(root, configPath);
+  const cfg = await loadConfig(contained);
   cfg.__repoRoot = root;
   cfg.ai = { ...(cfg.ai || {}), enabled: false, mode: "off" };
   return cfg;
@@ -69,16 +67,43 @@ async function detectedConfig(root, configPath) {
   };
 }
 
+function fileForCycleKey(graph, key) {
+  const node = (graph?.nodes || []).find((entry) => entry.key === key);
+  return node?.file || key;
+}
+
+function citedCycles(graph) {
+  return (graph?.cycles || [])
+    .filter(Array.isArray)
+    .map((cycle) => cycle.map((entry) => String(fileForCycleKey(graph, entry))));
+}
+
 function cycleCitations(graph) {
-  const citations = [];
-  for (const cycle of graph?.cycles || []) {
-    if (!Array.isArray(cycle) || cycle.length === 0) continue;
-    citations.push({
-      kind: "cycle",
-      files: cycle.map((entry) => String(entry)),
-    });
+  return citedCycles(graph)
+    .filter((files) => files.length > 0)
+    .map((files) => ({ kind: "cycle", files }));
+}
+
+async function fileInsideRepo(root, rel) {
+  try {
+    const realRoot = await fs.realpath(root);
+    const realFile = await fs.realpath(path.join(root, rel));
+    return isInsideRoot(realRoot, realFile);
+  } catch {
+    return false;
   }
-  return citations;
+}
+
+async function configInsideRepo(root) {
+  const configPath = path.join(root, ".repolens.yml");
+  try {
+    const realRoot = await fs.realpath(root);
+    const realConfig = await fs.realpath(configPath);
+    if (!isInsideRoot(realRoot, realConfig)) return null;
+    return realConfig;
+  } catch {
+    return null;
+  }
 }
 
 async function scanOne(entry, cwd) {
@@ -98,10 +123,11 @@ async function scanOne(entry, cwd) {
     }
   }
   const manifests = await readRepoManifests(entry.root);
+  const packageJsonContained = await fileInsideRepo(entry.root, "package.json");
   const languages = sortedUnique([
     ...((scan.metadata?.languages && [...scan.metadata.languages]) || []),
   ]);
-  const frameworks = sortedUnique(scan.metadata?.frameworks || []);
+  const frameworks = packageJsonContained ? sortedUnique(scan.metadata?.frameworks || []) : [];
   const modules = (scan.modules || []).map((mod) => ({
     key: mod.key,
     fileCount: mod.fileCount || 0,
@@ -116,7 +142,9 @@ async function scanOne(entry, cwd) {
     id: displayPath(entry.root, cwd),
     path: displayPath(entry.root, cwd),
     root: entry.root,
-    name: cfg.project?.name || detectProjectName(entry.root, "repository"),
+    name: packageJsonContained
+      ? (cfg.project?.name || detectProjectName(entry.root, "repository"))
+      : (path.basename(entry.root) || "repository"),
     files: scan.filesCount || 0,
     modules,
     moduleCount: modules.length,
@@ -126,8 +154,8 @@ async function scanOne(entry, cwd) {
     declaredDependencies: manifests.deps,
     pathRefs: manifests.pathRefs,
     externalDeps: sortedUnique(graph.externalDeps || []),
-    cycles: (graph.cycles || []).filter(Array.isArray).map((cycle) => cycle.map(String)),
-    cycleCount: (graph.cycles || []).length,
+    cycles: citedCycles(graph),
+    cycleCount: graph.coverage?.status === "unsupported" ? null : (graph.cycles || []).length,
     health: {
       avgScore: health.stats?.avgScore ?? null,
       filesAnalyzed: health.stats?.totalFiles || 0,
@@ -199,7 +227,7 @@ function localReferences(repos) {
       }
     }
     for (const ref of repo.pathRefs) {
-      const target = matchLocalRef(repo.root, ref.specifier, repos);
+      const target = matchLocalRef(repo.root, ref.specifier, repos, ref.file);
       if (!target) continue;
       push({
         from: repo.id,
@@ -313,7 +341,8 @@ export async function analyzeCrossRepo(rawPaths, options = {}) {
       repositoryCount: repos.length,
       files: totalFiles,
       modules: repos.reduce((sum, repo) => sum + repo.moduleCount, 0),
-      cycles: repos.reduce((sum, repo) => sum + repo.cycleCount, 0),
+      cycles: repos.reduce((sum, repo) => sum + (typeof repo.cycleCount === "number" ? repo.cycleCount : 0), 0),
+      cyclesUnanalyzed: repos.filter((repo) => repo.cycleCount == null).map((repo) => repo.id),
       health: repos.map((repo) => ({
         repo: repo.id,
         avgScore: repo.health.avgScore,

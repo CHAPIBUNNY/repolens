@@ -28,7 +28,7 @@ Only parsed evidence is included:
 - Shared package names from `package.json`, workspace packages, `pyproject.toml`, `go.mod`, `Cargo.toml`, and `composer.json`
 - Local references: a declared dependency whose name matches another scanned repository's package name, or a `file:` / `link:` / path / `go.mod` replace / Cargo `path` specifier that resolves inside another scanned repository
 - Overlapping dependency names and overlapping languages or frameworks
-- Aggregated file, module, cycle, and code-health metrics, with file citations for cycles, manifests, and health hotspots
+- Aggregated file, module, cycle, and code-health metrics, with file citations for cycles, manifests, and health hotspots. When the import graph is not built for a language, cycles are reported as not analyzed, not as zero
 
 A relationship that is not in those sources is omitted. The report does not invent a service boundary or a runtime call.
 

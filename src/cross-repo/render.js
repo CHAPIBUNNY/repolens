@@ -26,7 +26,13 @@ export function renderCrossRepoMarkdown(report) {
     lines.push("");
     lines.push(`- Files: ${repo.files}`);
     lines.push(`- Modules: ${repo.moduleCount}`);
-    lines.push(`- Cycles: ${repo.cycleCount}`);
+    if (repo.cycleCount == null || repo.coverage === "unsupported") {
+      lines.push("- Cycles: not analyzed (import graph is not built for this language)");
+    } else if (repo.coverage === "partial") {
+      lines.push(`- Cycles: ${repo.cycleCount} (partial language coverage)`);
+    } else {
+      lines.push(`- Cycles: ${repo.cycleCount}`);
+    }
     const score = repo.health?.avgScore;
     lines.push(`- Code health: ${score == null ? "not scored" : `${score}/100`} (${repo.health?.filesAnalyzed || 0} files)`);
     if (repo.languages?.length) lines.push(`- Languages: ${repo.languages.join(", ")}`);
@@ -93,6 +99,9 @@ export function renderCrossRepoMarkdown(report) {
   lines.push(`- Files: ${metrics.files || 0}`);
   lines.push(`- Modules: ${metrics.modules || 0}`);
   lines.push(`- Cycles: ${metrics.cycles || 0}`);
+  if (metrics.cyclesUnanalyzed?.length) {
+    lines.push(`- Cycles not analyzed: ${metrics.cyclesUnanalyzed.join(", ")}`);
+  }
   for (const row of metrics.health || []) {
     const score = row.avgScore == null ? "not scored" : `${row.avgScore}/100`;
     const cites = (row.hotspotFiles || []).map((file) => `\`${file}\``).join(", ");

@@ -5,11 +5,14 @@ import { isInsideRoot } from "../utils/safe-path.js";
 
 const MAX_MANIFEST = 512 * 1024;
 
-async function readText(file) {
+async function readText(file, repoRoot) {
   try {
-    const stat = await fs.stat(file);
+    const realRoot = await fs.realpath(repoRoot);
+    const realFile = await fs.realpath(file);
+    if (!isInsideRoot(realRoot, realFile)) return null;
+    const stat = await fs.stat(realFile);
     if (!stat.isFile() || stat.size > MAX_MANIFEST) return null;
-    return await fs.readFile(file, "utf8");
+    return await fs.readFile(realFile, "utf8");
   } catch {
     return null;
   }
@@ -59,13 +62,30 @@ function parseGoModule(text) {
   return match ? match[1] : null;
 }
 
+function isLocalTarget(target) {
+  return target.startsWith(".") || target.startsWith("/") || /^[A-Za-z]:[\\/]/.test(target);
+}
+
 function parseGoReplaces(text, file, refs) {
   const lines = String(text || "").split(/\r?\n/);
-  for (const line of lines) {
-    const match = line.match(/^\s*replace\s+(\S+)(?:\s+\S+)?\s+=>\s+(\S+)/);
+  let inBlock = false;
+  for (const raw of lines) {
+    const line = raw.replace(/\/\/.*$/, "").trim();
+    if (!line) continue;
+    if (/^replace\s*\($/.test(line)) {
+      inBlock = true;
+      continue;
+    }
+    if (inBlock && line === ")") {
+      inBlock = false;
+      continue;
+    }
+    const match = inBlock
+      ? line.match(/^(\S+)(?:\s+\S+)?\s+=>\s+(\S+)/)
+      : line.match(/^replace\s+(\S+)(?:\s+\S+)?\s+=>\s+(\S+)/);
     if (!match) continue;
     const target = match[2];
-    if (target.startsWith(".") || target.startsWith("/") || /^[A-Za-z]:[\\/]/.test(target)) {
+    if (isLocalTarget(target)) {
       refs.push({ name: match[1], specifier: target, file, field: "replace" });
     }
   }
@@ -74,10 +94,37 @@ function parseGoReplaces(text, file, refs) {
 function parseCargoPathDeps(text, file, deps) {
   const lines = String(text || "").split(/\r?\n/);
   let inDeps = false;
+  let subName = null;
+  let subPath = "";
+  let subVersion = "";
+
+  const flushSub = () => {
+    if (!subName) return;
+    addDep(deps, subName, subPath || subVersion, file, "dependencies");
+    subName = null;
+    subPath = "";
+    subVersion = "";
+  };
+
   for (const line of lines) {
     if (/^\s*\[/.test(line)) {
-      inDeps = /^\s*\[(?:dev-|build-)?dependencies(?:\.[^\]]+)?\]\s*$/.test(line)
+      flushSub();
+      const sub = line.match(/^\s*\[(?:dev-|build-)?dependencies\.([A-Za-z0-9_-]+)\]\s*$/)
+        || line.match(/^\s*\[workspace\.dependencies\.([A-Za-z0-9_-]+)\]\s*$/);
+      if (sub) {
+        subName = sub[1];
+        inDeps = false;
+        continue;
+      }
+      inDeps = /^\s*\[(?:dev-|build-)?dependencies\]\s*$/.test(line)
         || /^\s*\[workspace\.dependencies\]\s*$/.test(line);
+      continue;
+    }
+    if (subName) {
+      const pathMatch = line.match(/^\s*path\s*=\s*["']([^"']+)["']/);
+      if (pathMatch) subPath = pathMatch[1];
+      const versionMatch = line.match(/^\s*version\s*=\s*["']([^"']+)["']/);
+      if (versionMatch) subVersion = versionMatch[1];
       continue;
     }
     if (!inDeps) continue;
@@ -90,6 +137,7 @@ function parseCargoPathDeps(text, file, deps) {
     const simple = line.match(/^\s*([A-Za-z0-9_-]+)\s*=\s*["']([^"']+)["']/);
     if (simple) addDep(deps, simple[1], simple[2], file, "dependencies");
   }
+  flushSub();
 }
 
 function parsePythonPathDeps(text, file, deps) {
@@ -125,7 +173,7 @@ export async function readRepoManifests(repoRoot) {
   const deps = [];
   const pathRefs = [];
 
-  const pkgRaw = await readText(path.join(repoRoot, "package.json"));
+  const pkgRaw = await readText(path.join(repoRoot, "package.json"), repoRoot);
   if (pkgRaw) {
     try {
       const pkg = JSON.parse(pkgRaw);
@@ -142,7 +190,7 @@ export async function readRepoManifests(repoRoot) {
       const rel = String(member.path || "").replace(/\\/g, "/");
       if (!rel || rel.split("/").includes("..")) continue;
       const file = path.posix.join(rel, "package.json");
-      const raw = await readText(path.join(repoRoot, rel, "package.json"));
+      const raw = await readText(path.join(repoRoot, rel, "package.json"), repoRoot);
       if (!raw) continue;
       try {
         const pkg = JSON.parse(raw);
@@ -156,25 +204,25 @@ export async function readRepoManifests(repoRoot) {
     // workspace detection is optional
   }
 
-  const pyproject = await readText(path.join(repoRoot, "pyproject.toml"));
+  const pyproject = await readText(path.join(repoRoot, "pyproject.toml"), repoRoot);
   if (pyproject) {
     addName(names, parseTomlName(pyproject, "project") || parseTomlName(pyproject, "tool.poetry"), "pyproject.toml", "python");
     parsePythonPathDeps(pyproject, "pyproject.toml", deps);
   }
 
-  const gomod = await readText(path.join(repoRoot, "go.mod"));
+  const gomod = await readText(path.join(repoRoot, "go.mod"), repoRoot);
   if (gomod) {
     addName(names, parseGoModule(gomod), "go.mod", "go");
     parseGoReplaces(gomod, "go.mod", pathRefs);
   }
 
-  const cargo = await readText(path.join(repoRoot, "Cargo.toml"));
+  const cargo = await readText(path.join(repoRoot, "Cargo.toml"), repoRoot);
   if (cargo) {
     addName(names, parseTomlName(cargo, "package"), "Cargo.toml", "cargo");
     parseCargoPathDeps(cargo, "Cargo.toml", deps);
   }
 
-  const composerRaw = await readText(path.join(repoRoot, "composer.json"));
+  const composerRaw = await readText(path.join(repoRoot, "composer.json"), repoRoot);
   if (composerRaw) {
     try {
       const composer = JSON.parse(composerRaw);
@@ -201,13 +249,18 @@ export async function readRepoManifests(repoRoot) {
 }
 
 /**
- * Resolve a local specifier from `fromRoot` and return the matching scanned
- * repository, if the resolved path sits inside one of them.
+ * Resolve a local specifier from the directory of the declaring manifest
+ * and return the matching scanned repository, if the resolved path sits
+ * inside one of them. Workspace package paths are relative to that package,
+ * not the repository root.
  */
-export function matchLocalRef(fromRoot, specifier, repositories) {
+export function matchLocalRef(fromRoot, specifier, repositories, manifestFile = "") {
   const local = localSpecifier(specifier) || String(specifier || "");
   if (!local || local.includes("\0")) return null;
-  const resolved = path.resolve(fromRoot, local);
+  const manifestDir = manifestFile
+    ? path.dirname(path.resolve(fromRoot, manifestFile))
+    : fromRoot;
+  const resolved = path.resolve(manifestDir, local);
   for (const repo of repositories) {
     if (repo.root === fromRoot) continue;
     if (isInsideRoot(repo.root, resolved)) return repo;

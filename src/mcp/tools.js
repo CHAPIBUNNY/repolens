@@ -223,7 +223,11 @@ export async function analyzeCrossRepoTool(args = {}) {
     baseDir,
     containRoot: workspace,
   }));
-  return format === "markdown" ? renderCrossRepoMarkdown(report) : renderCrossRepoJson(report);
+  const text = format === "markdown" ? renderCrossRepoMarkdown(report) : renderCrossRepoJson(report);
+  if (format === "json" && text.length > MAX_TEXT) {
+    throw new Error(`cross-repo JSON is ${text.length} characters, over the ${MAX_TEXT} character MCP limit`);
+  }
+  return text;
 }
 
 export async function generateDocs(args = {}) {
