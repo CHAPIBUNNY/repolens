@@ -172,7 +172,10 @@ docs/                     # Secondary documentation (moved from root)
   TELEMETRY.md            # Telemetry documentation
   TROUBLESHOOTING.md      # Common issues and solutions
 assets/                   # Static assets
-  Avatar.png              # Project avatar/logo (emerald aperture icon)
+  Avatar.png              # Project avatar/logo (Concept 2 navy tile)
+  logo.svg                # Scalable Concept 2 logo
+  logo-400.png            # 400x400 Concept 2 logo
+  social-preview.png      # 1280x640 social preview
 scripts/                  # Helper scripts
   demo-interactive.sh     # Interactive demo script
 ```

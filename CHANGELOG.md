@@ -4,6 +4,10 @@ All notable changes to RepoLens will be documented in this file.
 
 ## Unreleased
 
+### Branding
+
+- Replace the emerald aperture icon with the Concept 2 mark: a deep navy tile with a split cyan and white ring and grid glyphs. Updates `assets/logo-400.png`, `assets/Avatar.png`, `assets/logo.svg`, `assets/social-preview.png`, `gallery/assets/logo.png`, and `gallery/assets/favicon.ico` (16, 32, and 48 px). Discord notifications now use `assets/logo-400.png` as the webhook avatar.
+
 ### Docs
 
 - Tightened the README landing page and added `assets/terminal-setup.gif`, a recording of `init`, `publish`, and `ask` on expressjs/express. CLI commands, exit codes, Action workflows, and badge hosting moved to `docs/INSTALLATION.md`. Cline setup moved to `docs/MCP.md`. Language coverage and document types moved to `docs/ARCHITECTURE.md`.
