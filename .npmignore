@@ -12,6 +12,9 @@ notion-test.js
 .cache/
 node_modules/
 
+# README screenshots and the setup GIF stay on GitHub. They are not in the npm tarball.
+assets/
+
 # Handbook markdown. Runtime generators live in src/docs and stay published.
 # Leading slash keeps this from matching src/docs.
 /docs
