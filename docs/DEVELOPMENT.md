@@ -31,7 +31,7 @@ npm test
 - Security fuzzing and rate-limit stress tests
 - Watch mode and migration (including e2e)
 - Robustness (timeout, partial-publish, error isolation)
-- MCP tools, the docs badge, the code-health badge, the architecture pull request comment, the GitHub App webhook, the GitHub Action input checks, and registry metadata
+- MCP tools, the docs badge, the code-health badge, the architecture pull request comment, the GitHub App webhook, the GitHub Action input checks, registry metadata, and cross-repository analysis
 - Doc-quality evaluator (`tests/doc-quality-eval.test.js`): structural completeness, path citations, label honesty, graph consistency, and two-run determinism
 
 `npm test` prints the current pass count.
@@ -51,7 +51,7 @@ The scorecard covers five dimensions: structural completeness, citation and path
 Simulates the full user installation experience:
 
 ```bash
-# Pack the tarball. The filename follows package.json (1.20.3 → chappibunny-repolens-1.20.3.tgz).
+# Pack the tarball. The filename follows package.json (1.21.0 → chappibunny-repolens-1.21.0.tgz).
 npm pack
 
 # Install globally from that tarball

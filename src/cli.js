@@ -326,6 +326,17 @@ async function main() {
     process.exit(code);
   }
 
+  if (command === "cross-repo") {
+    const { runCrossRepoCli } = await import("./cross-repo/run.js");
+    const code = await runCrossRepoCli({
+      paths: parsed.paths,
+      configPath: parsed.flags["--config"],
+      json: Boolean(parsed.flags["--json"]),
+      out: parsed.flags["--out"],
+    });
+    process.exit(code);
+  }
+
   if (command === "app") {
     const { runGitHubApp } = await import("./github-app/run.js");
     const code = await runGitHubApp({

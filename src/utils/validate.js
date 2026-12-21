@@ -397,6 +397,14 @@ function checkForInjection(config) {
     });
   }
   
+  if (config.cross_repo?.repositories && Array.isArray(config.cross_repo.repositories)) {
+    config.cross_repo.repositories.forEach((entry, i) => {
+      if (typeof entry === "string") {
+        checkString(entry, `cross_repo.repositories[${i}]`);
+      }
+    });
+  }
+
   // Check domain patterns (object format: { key: { match: [] } })
   if (config.domains && typeof config.domains === "object" && !Array.isArray(config.domains)) {
     for (const [domainKey, domain] of Object.entries(config.domains)) {

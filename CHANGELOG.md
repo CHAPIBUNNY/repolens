@@ -2,6 +2,25 @@
 
 All notable changes to RepoLens will be documented in this file.
 
+## 1.21.0 (2026-12-21)
+
+Cross-repository architecture analysis, dependency updates, and a docs pass. `configVersion` stays 1. `ask --json` is still `{question, answer, citations, mode}`.
+
+### Cross-repository analysis
+
+- `repolens cross-repo <paths...>` scans two or more local directories and reports shared package names, declared or path-based references between those repositories, overlapping dependencies and tech stacks, and aggregated module, cycle, and health metrics with file citations. The default output is Markdown. `--json` prints schema `repolens.cross-repo.v1`. `--out` writes the report to a file. No model is called.
+- With no paths, the command reads `cross_repo.repositories` from `.repolens.yml`. That field is optional on schema v1. Existing configs keep working.
+- Paths must be existing directories. Null bytes, control characters, and shell metacharacters are rejected. CLI paths may name a sibling directory. Secrets in the report are redacted.
+- MCP tool `analyze_cross_repo` runs the same engine. Paths stay inside the workspace. `format` is `json` (default) or `markdown`. The tool is read-only and deterministic.
+- Details are in [docs/CROSS_REPO.md](docs/CROSS_REPO.md).
+
+### Dependencies
+
+- `@modelcontextprotocol/sdk` 1.32.3.
+- `js-yaml` 5.6.1.
+- `tinyexec` 1.6.0 (dev).
+- GitHub Actions: `actions/upload-pages-artifact` 5.0.1, `softprops/action-gh-release` 3.0.6, `actions/upload-artifact` 7.0.2. The doc-quality workflow uploads artifacts and does not download them, so there is no `actions/download-artifact` pin to keep in step. `upload-artifact` 7 still accepts `name`, `path`, and `if-no-files-found`.
+
 ## 1.20.3 (2026-12-17)
 
 Honesty fixes from isomorphic-git/isomorphic-git. `configVersion` stays 1. `ask --json` is still `{question, answer, citations, mode}`.

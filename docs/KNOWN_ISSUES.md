@@ -3,7 +3,11 @@
 This document tracks known issues, limitations, and edge cases in RepoLens. We're committed to transparency about what works, what doesn't, and what we're working on.
 
 **Last Updated:** December 2026  
-**Version:** 1.20.3
+**Version:** 1.21.0
+
+## Cross-repository analysis (1.21.0)
+
+- `repolens cross-repo` reports only relationships found in manifests and graphs. It does not infer runtime calls between services.
 
 ## Honesty fixes (fixed in 1.20.3)
 

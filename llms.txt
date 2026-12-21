@@ -18,6 +18,7 @@ RepoLens is the npm package `@chappibunny/repolens` (Node.js 18+). It is a CLI, 
 - [badge](https://github.com/CHAPIBUNNY/repolens/blob/main/README.md): `npx @chappibunny/repolens badge` prints shields.io code-health JSON, SVG, or markdown
 - [comment](https://github.com/CHAPIBUNNY/repolens/blob/main/README.md): `npx @chappibunny/repolens comment --base <ref> --head <ref>` prints an architecture diff. It does not call a model unless `--ai` or `REPOLENS_COMMENT_AI=true` is set with AI enabled
 - [ask](https://github.com/CHAPIBUNNY/repolens/blob/main/docs/ASK.md): `npx @chappibunny/repolens ask "<question>"` answers from the dependency graph with file and edge citations. Deterministic by default. `--json` prints `{question, answer, citations, mode}`. On an unsupported language it says the language is not supported. It does not claim there are no cycles or hubs. When the only cycles are type-only or deferred, it says there are no load-time cycles and names those cycles. `where is src` cites the scanned module `src` when that module exists, and packages under `src/` when the graph was built. That module-key step is only for `where is`. Cycle citations use the file path, including a root file such as `a.ts`. `where is` names the module role. A JSDoc-only import is not a hub. `src/api` without HTTP evidence is "Public library API"
+- [cross-repo](https://github.com/CHAPIBUNNY/repolens/blob/main/docs/CROSS_REPO.md): `npx @chappibunny/repolens cross-repo <paths...>` compares local repositories from parsed manifests and graphs. `--json` prints schema `repolens.cross-repo.v1`
 - [app](https://github.com/CHAPIBUNNY/repolens/blob/main/docs/GITHUB_APP.md): `npx @chappibunny/repolens app` self-hosts the GitHub App webhook. `--manifest` prints the manifest. No credentials are required to print it
 - [doctor](https://github.com/CHAPIBUNNY/repolens/blob/main/docs/INSTALLATION.md): `npx @chappibunny/repolens doctor` validates setup
 - [mcp](https://github.com/CHAPIBUNNY/repolens/blob/main/docs/MCP.md): `npx -y @chappibunny/repolens mcp` starts the stdio server
@@ -26,7 +27,7 @@ RepoLens is the npm package `@chappibunny/repolens` (Node.js 18+). It is a CLI, 
 
 - [MCP.md](https://github.com/CHAPIBUNNY/repolens/blob/main/docs/MCP.md): client configs for Cursor, Claude Desktop, VS Code, and Cline
 - Command: `npx -y @chappibunny/repolens mcp`
-- Tools: `get_system_overview`, `list_modules`, `get_api_surface`, `get_dependency_graph`, `get_architecture_diff`, `ask`, `generate_docs`
+- Tools: `get_system_overview`, `list_modules`, `get_api_surface`, `get_dependency_graph`, `get_architecture_diff`, `ask`, `analyze_cross_repo`, `generate_docs`
 - Optional env `REPOLENS_WORKSPACE` points at a repository. Paths cannot leave that directory. `generate_docs` is the only tool that writes files. With no `.repolens.yml`, tools use the same language detection as `repolens demo`.
 
 ## GitHub Action

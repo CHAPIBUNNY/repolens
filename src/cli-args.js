@@ -65,8 +65,11 @@ export function parseCliArgs(argv) {
 
   const command = positionals[0];
   let question = "";
+  let paths = [];
   if (command === "ask") {
     question = positionals.slice(1).join(" ");
+  } else if (command === "cross-repo") {
+    paths = positionals.slice(1);
   } else if (positionals.length > 1) {
     errors.push(`Unexpected argument: ${positionals.slice(1).join(" ")}`);
   }
@@ -76,6 +79,7 @@ export function parseCliArgs(argv) {
     flags,
     errors,
     question,
+    paths,
     help: Boolean(flags["--help"] || flags["-h"] || command === "help"),
     version: Boolean(flags["--version"] || flags["-v"] || command === "version"),
   };
