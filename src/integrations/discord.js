@@ -22,7 +22,7 @@ export async function sendDiscordNotification(webhookUrl, payload) {
     const embed = buildEmbed(payload);
     const body = {
       username: "RepoLens",
-      avatar_url: "https://raw.githubusercontent.com/CHAPIBUNNY/repolens/main/.github/repolens-icon.png",
+      avatar_url: "https://raw.githubusercontent.com/CHAPIBUNNY/repolens/main/assets/logo-400.png",
       embeds: [embed],
     };
 
