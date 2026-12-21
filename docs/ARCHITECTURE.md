@@ -1,5 +1,35 @@
 # 🏗️ Architecture & Design
 
+## Supported languages
+
+16 languages are auto-detected.
+
+| Coverage | Languages |
+|---|---|
+| Import graph and code health | JavaScript, TypeScript, Python, Go, Java, C# |
+| Module and file map (no import graph yet) | Rust, Ruby, PHP, C, C++, Swift, Kotlin, Scala |
+| Detected when those files are in the scan | Shell, SQL |
+
+For Rust, Ruby, PHP, C, C++, Swift, Kotlin, and Scala, the dependency graph and code health pages say the language is not supported yet. A score is printed only for JavaScript, TypeScript, Python, Go, Java, and C#. Framework and test-tool detection reads workspace packages and uv workspace members, as well as the root manifest: Django, FastAPI, Flask, Gin, Echo, Fiber, Actix, Rocket, React, Next.js, Vue, Angular, Express, NestJS, and Svelte.
+
+## Documents
+
+RepoLens writes 17 document types for three audiences. Route Map and GraphQL Schema are skipped when the repository has no routes or GraphQL schema.
+
+| Audience | Documents |
+|---|---|
+| Stakeholders | Executive Summary |
+| Mixed | System Overview, Business Domains, Route Map, Data Flows, Change Impact, System Map, Architecture Drift, Code Health |
+| Engineers | Architecture Overview, Module Catalog, API Surface, Developer Onboarding, GraphQL Schema, TypeScript Type Graph, Dependency Graph, Security Hotspots |
+
+Two modes: Deterministic (free, fast, always works) or AI-Enhanced (optional: GitHub Models, OpenAI, Anthropic, Google, Azure, Ollama). See [AI.md](AI.md).
+
+Published system maps are Unicode diagrams drawn from import edges. RepoLens does not emit Mermaid.
+
+A generated System Overview includes a technical profile from the repository manifests, for example tech stack, languages, build tools, testing, architecture size, API coverage, and UI pages.
+
+When a pull request runs `repolens comment` or the GitHub Action `command: comment`, the sticky comment lists modules changed, new endpoints, and modified routes. Copy-paste workflows are in [INSTALLATION.md](INSTALLATION.md).
+
 ## How RepoLens Works
 
 ```

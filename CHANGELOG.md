@@ -2,6 +2,12 @@
 
 All notable changes to RepoLens will be documented in this file.
 
+## Unreleased
+
+### Docs
+
+- Tightened the README landing page and added `assets/terminal-setup.gif`, a recording of `init`, `publish`, and `ask` on expressjs/express. CLI commands, exit codes, Action workflows, and badge hosting moved to `docs/INSTALLATION.md`. Cline setup moved to `docs/MCP.md`. Language coverage and document types moved to `docs/ARCHITECTURE.md`.
+
 ## 1.21.0 (2026-12-21)
 
 Cross-repository architecture analysis, dependency updates, and a docs pass. `configVersion` stays 1. `ask --json` is still `{question, answer, citations, mode}`.

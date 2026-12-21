@@ -29,7 +29,7 @@ Agent-oriented install steps, including the Cline MCP snippet, are in llms-insta
 - `repolens app` self-hosts a GitHub App webhook. It verifies `X-Hub-Signature-256`, posts a Check Run named RepoLens, and updates the sticky architecture comment. `repolens app --manifest` prints the manifest and needs no secrets. Listening needs `REPOLENS_APP_ID`, `REPOLENS_WEBHOOK_SECRET`, and a private key. See docs/GITHUB_APP.md.
 - `repolens mcp` starts the stdio MCP server. `repolens-mcp` is the same entry.
 
-Exit codes: 0 success, 1 runtime error or unknown command, 2 validation failure (bad flags, missing config, empty scan, and the other cases in the README).
+Exit codes: 0 success, 1 runtime error or unknown command, 2 validation failure (bad flags, missing config, empty scan, and the other cases in docs/INSTALLATION.md).
 
 ## Code health badge
 
