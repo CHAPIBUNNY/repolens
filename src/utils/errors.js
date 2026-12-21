@@ -79,6 +79,21 @@ const ERROR_CATALOG = {
     cause: "REPOLENS_WEBHOOK_URL or REPOLENS_WEBHOOK_URLS is not an https URL, or the URL contains credentials.",
     fix: "Set an https URL with no username or password. RepoLens does not print the URL. The HMAC secret is REPOLENS_OUTBOUND_WEBHOOK_SECRET, not REPOLENS_WEBHOOK_SECRET (that one is for repolens app).",
   },
+  CROSS_REPO_NEED_REPOS: {
+    message: "cross-repo needs at least two repository paths",
+    cause: "Fewer than two local directories were given, and cross_repo.repositories is missing or has fewer than two entries.",
+    fix: "Run 'repolens cross-repo ../api ../web', or set cross_repo.repositories in .repolens.yml.",
+  },
+  CROSS_REPO_PATH_INVALID: {
+    message: "cross-repo path is invalid",
+    cause: "A repository path is missing, is not a directory, contains a null byte or shell metacharacter, or (for MCP) leaves the workspace.",
+    fix: "Pass existing local directories. MCP paths must stay inside REPOLENS_WORKSPACE or the process working directory.",
+  },
+  CROSS_REPO_EMPTY: {
+    message: "No files matched in the listed repositories",
+    cause: "Every listed repository scanned 0 files.",
+    fix: "Check scan.include in each repository, or run 'repolens init --quick' in those directories.",
+  },
   FILE_PERMISSION_DENIED: {
     message: "Permission denied",
     cause: "RepoLens doesn't have permission to read or write the specified file.",

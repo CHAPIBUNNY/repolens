@@ -424,6 +424,32 @@ export function validateConfig(config) {
     }
   }
 
+  // Optional list of local repositories for `repolens cross-repo`.
+  // Paths may name a sibling directory (`..` is allowed). Null bytes and
+  // shell metacharacters are not. configVersion stays 1.
+  if (config.cross_repo !== undefined) {
+    if (typeof config.cross_repo !== "object" || Array.isArray(config.cross_repo) || config.cross_repo === null) {
+      errors.push("cross_repo must be an object");
+    } else if (config.cross_repo.repositories !== undefined) {
+      if (!Array.isArray(config.cross_repo.repositories)) {
+        errors.push("cross_repo.repositories must be an array");
+      } else {
+        config.cross_repo.repositories.forEach((entry, idx) => {
+          if (typeof entry !== "string" || entry.trim() === "") {
+            errors.push(`cross_repo.repositories[${idx}] must be a non-empty string`);
+            return;
+          }
+          if (entry.includes("\0") || /[\u0000-\u001f\u007f]/.test(entry)) {
+            errors.push(`cross_repo.repositories[${idx}] contains a null byte or control character`);
+          }
+          if (/[;|&`$<>()]/.test(entry) || entry.includes("$(") || entry.includes("${")) {
+            errors.push(`cross_repo.repositories[${idx}] contains unsupported characters`);
+          }
+        });
+      }
+    }
+  }
+
   // Validate feature flags (optional)
   if (config.features !== undefined) {
     if (typeof config.features !== "object" || Array.isArray(config.features)) {
@@ -559,6 +585,7 @@ const VALID_CONFIG_KEYS = [
   "discord",
   "slack",
   "webhooks",
+  "cross_repo",
   "features",
   "ai",
   "documentation",

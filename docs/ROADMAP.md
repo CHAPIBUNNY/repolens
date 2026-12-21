@@ -2,13 +2,13 @@
 
 This document outlines the development path for RepoLens — what's shipped, what's next, and where we're headed.
 
-**Current Version:** 1.20.3  
+**Current Version:** 1.21.0  
 **npm Package:** `@chappibunny/repolens`  
 **Last Updated:** December 2026
 
 ---
 
-## What's Shipped (v0.1.0 → v1.20.3)
+## What's Shipped (v0.1.0 → v1.21.0)
 
 Everything below is live, tested, and available on npm.
 
@@ -164,6 +164,14 @@ Everything below is live, tested, and available on npm.
 - ✅ `server.json` for the MCP Registry (`io.github.CHAPIBUNNY/repolens`) and `smithery.yaml`
 - ✅ Composite GitHub Action **RepoLens Architecture Docs** (`action.yml`). Marketplace listing is a release checkbox
 - ✅ Docs by RepoLens badge on generated Markdown, on by default, `branding: false` to disable
+
+## v1.21.0: Cross-repository architecture analysis (21 Dec 2026)
+
+- `repolens cross-repo` scans two or more local repositories and reports shared package names, local references, overlapping dependencies and tech stacks, and aggregated metrics with file citations
+- Optional `cross_repo.repositories` in `.repolens.yml`. `--json` prints schema `repolens.cross-repo.v1`
+- MCP tool `analyze_cross_repo`, read-only, paths stay inside the workspace
+- `@modelcontextprotocol/sdk` 1.32.3, `js-yaml` 5.6.1, `tinyexec` 1.6.0
+- GitHub Actions: `upload-pages-artifact` 5.0.1, `action-gh-release` 3.0.6, `upload-artifact` 7.0.2
 
 ## v1.20.3: JSDoc hubs and library API labels (17 Dec 2026)
 
@@ -368,7 +376,7 @@ Planned in this order:
 2. [x] Grounded AI explanations and Q&A — builds on the existing optional AI layer (`REPOLENS_AI_ENABLED`): plain-English "why it matters + suggested fix" under the PR architecture-diff comment, `repolens ask "<question>"` CLI and an MCP `ask` tool answering from RepoLens's own graph with file citations, and VS Code hover explanations per module. Off by default, bring-your-own key, every claim backed by a real graph edge. This sits on top of the map RepoLens already pushes out unasked (every module, cycle and hub, regenerated on each PR), because a chat answer only covers what someone thought to ask. A new contributor does not know what to ask, so the full map is the baseline and Q&A is for follow-up. Shipped in 1.18.0: `repolens ask` (deterministic by default, `--json` contract, `--ai` opt-in), an MCP `ask` tool (deterministic unless `deterministic: false`), and opt-in "why it matters + suggested fix" lines on the PR architecture comment. Every cited file or edge is checked against the graph. VS Code hover explanations ship in the extension repo (CHAPIBUNNY/repolens-vscode) as a follow-up using `repolens ask --json`. The hover UI is not in this release
 3. [x] Slack notifications — opt-in incoming webhook (`SLACK_WEBHOOK_URL`, never logged, redacted in errors) on publish, architecture drift, and new cycles. `slack` in `.repolens.yml` chooses `notifyOn` and `events` (`publish`, `drift`, `cycles`). Shipped in 1.19.0
 4. [x] Custom webhook support. Opt-in JSON POST (`REPOLENS_WEBHOOK_URL` or comma-separated `REPOLENS_WEBHOOK_URLS`, never logged, redacted in errors) on publish, architecture drift, and new cycles. `webhooks` in `.repolens.yml` chooses `notifyOn` and `events` (`publish`, `drift`, `cycles`), plus `timeoutMs` (1000 to 30000, default 10000) and `retries` (0 to 3, default 2). Optional HMAC-SHA256 in `X-Repolens-Signature-256` from `REPOLENS_OUTBOUND_WEBHOOK_SECRET` (not the GitHub App's `REPOLENS_WEBHOOK_SECRET`). Payload schema `repolens.webhook.v1`. Shipped in 1.20.0
-5. [ ] Cross-repository architecture analysis
+5. [x] Cross-repository architecture analysis. Scans two or more local repositories and reports relationships from parsed manifests and graphs only: shared package names, local workspace or path references between the scanned repositories, overlapping external dependencies and tech stacks, and aggregated module, health, and cycle metrics with file citations. `repolens cross-repo <paths...>` prints a Markdown summary. `--json` prints schema `repolens.cross-repo.v1`. With no paths, `cross_repo.repositories` in `.repolens.yml` is used. MCP tool `analyze_cross_repo` runs the same engine and keeps every path inside the workspace. Shipped in 1.21.0
 6. [ ] Security boundary validation
 7. [ ] Interactive HTML documentation output
 8. [ ] Architecture decision records (ADR) generation

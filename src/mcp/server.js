@@ -37,6 +37,7 @@ export function createMcpServer() {
         "Tools are read-only except generate_docs, which writes Markdown inside that root.",
         "Deterministic mode (the default) does not make network calls.",
         "ask answers from the dependency graph and stays deterministic unless deterministic is false.",
+        "analyze_cross_repo compares local repositories inside the workspace from parsed manifests and graphs.",
       ].join(" "),
     }
   );
@@ -113,6 +114,20 @@ export function createMcpServer() {
       annotations: readOnly,
     },
     async (args) => callTool("ask", args)
+  );
+
+  server.registerTool(
+    "analyze_cross_repo",
+    {
+      title: "Cross-repository analysis",
+      description: "Scan two or more local repositories inside the workspace and return shared package names, local references, overlapping dependencies and tech stacks, and aggregated module, cycle, and health metrics with file citations. Read-only. Deterministic. No network calls. Paths must stay inside the workspace.",
+      inputSchema: {
+        paths: z.array(z.string()).optional().describe("Repository directories inside the workspace. At least two. When omitted, reads cross_repo.repositories from the workspace .repolens.yml."),
+        format: z.enum(["json", "markdown"]).optional().describe("json (default) prints schema repolens.cross-repo.v1. markdown prints a summary."),
+      },
+      annotations: readOnly,
+    },
+    async (args) => callTool("analyze_cross_repo", args)
   );
 
   server.registerTool(
