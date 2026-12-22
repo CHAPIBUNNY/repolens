@@ -74,7 +74,9 @@ A gap test of published 1.17.4 (colinhacks/zod `d40c329`, fastapi/full-stack-fas
 - `demo` always diffed `origin/main`. fastapi (`master`) and retrofit (`trunk`) logged a failed diff and the architecture page said no changes.
 - A root `hooks/post_gen_project.py` was labeled React Hooks. Sinatra's Rakefile still read as "Standard toolchain" (install was already `bundle install`, not npm).
 
-The fix ships in 1.17.5. Ruby import graphs, Kotlin analysis, FastAPI `@router.get` routes, and TanStack `createFileRoute` / file routes are still not built. A route map that finds none of those says none were detected; it does not invent routes.
+The fix ships in 1.17.5. Ruby import graphs, Kotlin analysis and FastAPI `@router.get` routes are still not built. A route map that finds none of those says none were detected; it does not invent routes.
+
+The Route Map recognizes top-level TanStack Router root declarations and literal `createFileRoute` calls imported from the React, Solid and Vue router packages. Computed paths are skipped. A file route with server handlers appears as a page. Generated route trees, tests and examples are excluded.
 
 ## Go packages, docs sites, and onboarding rank (fixed in 1.17.4)
 
