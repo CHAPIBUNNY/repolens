@@ -98,6 +98,11 @@ export function buildAskFacts(scan, graph, health) {
       key: hub.key,
       importedBy: hub.importedBy,
     })),
+    hubPackages: (graph?.stats?.hubPackages || []).map((pkg) => ({
+      name: pkg.name,
+      dir: pkg.dir,
+      importedBy: pkg.importedBy,
+    })),
     typeOnlyEdges: (graph?.typeOnlyEdges || []).map((edge) => ({
       from: edge.from,
       to: edge.to,
@@ -152,6 +157,7 @@ export function factsForModel(facts) {
     typeOnlyCycles: facts.softCycles?.typeOnly || 0,
     deferredCycles: facts.softCycles?.deferred || 0,
     hubs: (facts.hubs || []).slice(0, 10),
+    hubPackages: (facts.hubPackages || []).slice(0, 10),
     orphans: (facts.orphans || []).slice(0, 30).map((node) => ({
       file: node.file,
       module: node.module,

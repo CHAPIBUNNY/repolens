@@ -388,6 +388,22 @@ export function renderDependencyGraph(depResult) {
     lines.push("");
   }
 
+  // Hub workspace packages (most imported by other declared workspace packages)
+  const hubPackages = Array.isArray(s.hubPackages) ? s.hubPackages : [];
+  if (hubPackages.length > 0) {
+    lines.push("## Hub Packages");
+    lines.push("");
+    lines.push("Declared workspace packages most imported by other workspace packages (product files only; tests, examples, and build scripts are not counted):");
+    lines.push("");
+    lines.push("| Package | Imported By |");
+    lines.push("|---------|-------------|");
+    for (const pkg of hubPackages) {
+      const unit = pkg.importedBy === 1 ? "package" : "packages";
+      lines.push(`| \`${pkg.name}\` | ${pkg.importedBy} ${unit} |`);
+    }
+    lines.push("");
+  }
+
   // Circular dependencies. Priority comes from the cycle heuristic in cycle-priority.js.
   if (depResult.cycles.length > 0) {
     const reports = Array.isArray(depResult.cycleReports) ? depResult.cycleReports : [];
