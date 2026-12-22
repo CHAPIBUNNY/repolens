@@ -16,7 +16,8 @@ function isIdentPart(ch) {
   return /[A-Za-z0-9_$]/.test(ch || "");
 }
 
-export function stripJsComments(source) {
+// The optional visitor sees module-level identifiers outside literals and braces.
+export function stripJsComments(source, { onTopLevelIdentifier } = {}) {
   const src = String(source ?? "");
   const n = src.length;
   let out = "";
@@ -129,6 +130,7 @@ export function stripJsComments(source) {
       let j = i;
       while (j < n && isIdentPart(src[j])) j += 1;
       const word = src.slice(i, j);
+      if (ctx.depth === 0 && !ctx.inTemplate) onTopLevelIdentifier?.(word, i, lastChar);
       out += word;
       i = j;
       lastWord = word;
