@@ -278,6 +278,47 @@ function aggregateHubs(nodes, fileKeyToFile, modulePath, hubThreshold) {
     .slice(0, 10);
 }
 
+function aggregateHubPackages(nodes, fileKeyToFile, workspacePackages) {
+  if (!workspacePackages || workspacePackages.size < 2) return [];
+  const packagesByDepth = [...workspacePackages.values()]
+    .sort((a, b) => b.dir.length - a.dir.length || a.name.localeCompare(b.name));
+  const packageForFile = (file) => {
+    const norm = String(file || "").replace(/\\/g, "/");
+    for (const pkg of packagesByDepth) {
+      if (norm === pkg.dir || norm.startsWith(`${pkg.dir}/`)) return pkg;
+    }
+    return null;
+  };
+  const importersByPackage = new Map();
+  for (const node of nodes) {
+    if (node.goPackage) continue;
+    const targetFile = node.file || node.key;
+    if (isNonProductPath(targetFile)) continue;
+    const targetPkg = packageForFile(targetFile);
+    if (!targetPkg) continue;
+    for (const importer of node.importedBy || []) {
+      const importerFile = fileKeyToFile.get(importer) || importer;
+      if (isNonProductPath(importerFile)) continue;
+      const importerPkg = packageForFile(importerFile);
+      if (!importerPkg || importerPkg.name === targetPkg.name) continue;
+      let importers = importersByPackage.get(targetPkg.name);
+      if (!importers) {
+        importers = new Set();
+        importersByPackage.set(targetPkg.name, importers);
+      }
+      importers.add(importerPkg.name);
+    }
+  }
+  return [...importersByPackage.entries()]
+    .map(([name, importers]) => ({
+      name,
+      dir: workspacePackages.get(name).dir,
+      importedBy: importers.size,
+    }))
+    .sort((a, b) => b.importedBy - a.importedBy || a.name.localeCompare(b.name))
+    .slice(0, 10);
+}
+
 function goDirOf(file) {
   const dir = path.posix.dirname(String(file || "").replace(/\\/g, "/"));
   return dir === "." ? "" : dir;
@@ -877,6 +918,7 @@ export async function analyzeDependencyGraph(files, repoRoot, { coverageFiles = 
   const sourceNodeCount = result.nodes.filter((n) => !n.goPackage && !isNonProductPath(n.file || n.key)).length;
   const hubThreshold = Math.max(5, Math.round(sourceNodeCount * 0.07));
   const hubs = aggregateHubs(result.nodes, fileKeyToFile, goModulePath, hubThreshold);
+  const hubPackages = aggregateHubPackages(result.nodes, fileKeyToFile, workspacePackages);
   result.orphanFiles = orphans.map((node) => ({ key: node.key, file: node.file || node.key }));
 
   // Runtime vs development packages, from the nearest package.json.
@@ -910,6 +952,7 @@ export async function analyzeDependencyGraph(files, repoRoot, { coverageFiles = 
     deferredEdges: result.deferredEdges.length,
     orphanFiles: orphans.length,
     hubs,
+    hubPackages,
   };
 
   result.summary = buildSummary(result);
