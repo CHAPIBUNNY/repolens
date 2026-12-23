@@ -15,6 +15,7 @@ All notable changes to RepoLens will be documented in this file.
 - `Tools/changelog-authors` is not described as authentication.
 - fzf-style `shell/`, `plugin/`, and `man/` folders stay visible in onboarding and `ask`. Go tests are listed next to Minitest when both exist.
 - sqlmodel onboarding starts at the library package, not `docs_src`.
+- Review follow-up: Go `ask` import answers use each file's own import list, badge scoring keeps Java package folders named `tutorial`, Maven manifests still label Java when sources sit below the language walk, and FastAPI detection accepts environment markers, direct references, and commented TOML headers.
 
 ### Branding
 
