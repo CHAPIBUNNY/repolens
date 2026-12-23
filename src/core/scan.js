@@ -422,14 +422,22 @@ function manifestDeclaresPackage(content, name) {
 }
 
 function tomlSection(content, header) {
-  const text = String(content || "");
-  const start = text.search(new RegExp(`^\\[${header.replace(/\./g, "\\.")}\\]\\s*$`, "m"));
+  const lines = String(content || "").split(/\r?\n/);
+  const wanted = `[${header}]`;
+  let start = -1;
+  for (let i = 0; i < lines.length; i += 1) {
+    if (lines[i].trim() === wanted) {
+      start = i + 1;
+      break;
+    }
+  }
   if (start === -1) return "";
-  const from = text.indexOf("\n", start);
-  if (from === -1) return "";
-  const rest = text.slice(from + 1);
-  const next = rest.search(/^\[/m);
-  return next === -1 ? rest : rest.slice(0, next);
+  const body = [];
+  for (let i = start; i < lines.length; i += 1) {
+    if (lines[i].startsWith("[")) break;
+    body.push(lines[i]);
+  }
+  return body.join("\n");
 }
 
 function pyprojectRuntimeManifest(content) {
