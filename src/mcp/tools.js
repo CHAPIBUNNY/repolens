@@ -20,6 +20,8 @@ import { resolveDocsOutputDir, resolveInsideWorkspace, resolveWorkspaceRoot } fr
 import { loadRepositoryFacts } from "../ask/facts.js";
 import { answerQuestion, toAskContract } from "../ask/answer.js";
 import { askMode } from "../ask/run.js";
+import { analyzeCrossRepo } from "../cross-repo/analyze.js";
+import { renderCrossRepoJson, renderCrossRepoMarkdown } from "../cross-repo/render.js";
 
 const MAX_TEXT = 80_000;
 
@@ -188,6 +190,46 @@ export async function askAboutGraph(args = {}) {
   return run();
 }
 
+export async function analyzeCrossRepoTool(args = {}) {
+  const workspace = resolveWorkspaceRoot();
+  const format = args.format == null || args.format === "" ? "json" : String(args.format);
+  if (format !== "json" && format !== "markdown") {
+    throw new Error("format must be json or markdown");
+  }
+
+  let rawPaths = Array.isArray(args.paths) ? args.paths : [];
+  let baseDir = workspace;
+  if (rawPaths.length === 0) {
+    const configPath = path.join(workspace, ".repolens.yml");
+    try {
+      const cfg = await loadConfig(configPath);
+      rawPaths = cfg?.cross_repo?.repositories || [];
+      baseDir = workspace;
+    } catch (error) {
+      if (error && error.code === "ENOENT") {
+        throw new Error("paths is required when the workspace has no cross_repo.repositories list");
+      }
+      throw error;
+    }
+  }
+
+  const resolved = [];
+  for (const entry of rawPaths) {
+    resolved.push(resolveInsideWorkspace(workspace, entry, "paths"));
+  }
+
+  const report = await runDeterministic(() => analyzeCrossRepo(resolved, {
+    cwd: workspace,
+    baseDir,
+    containRoot: workspace,
+  }));
+  const text = format === "markdown" ? renderCrossRepoMarkdown(report) : renderCrossRepoJson(report);
+  if (format === "json" && text.length > MAX_TEXT) {
+    throw new Error(`cross-repo JSON is ${text.length} characters, over the ${MAX_TEXT} character MCP limit`);
+  }
+  return text;
+}
+
 export async function generateDocs(args = {}) {
   const root = projectRootFromArgs(args);
   const deterministic = args.deterministic !== false;
@@ -218,6 +260,7 @@ const HANDLERS = {
   get_dependency_graph: getDependencyGraph,
   get_architecture_diff: getArchitectureDiff,
   ask: askAboutGraph,
+  analyze_cross_repo: analyzeCrossRepoTool,
   generate_docs: generateDocs,
 };
 

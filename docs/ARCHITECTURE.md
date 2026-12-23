@@ -1,5 +1,35 @@
 # 🏗️ Architecture & Design
 
+## Supported languages
+
+16 languages are auto-detected.
+
+| Coverage | Languages |
+|---|---|
+| Import graph and code health | JavaScript, TypeScript, Python, Go, Java, C# |
+| Module and file map (no import graph yet) | Rust, Ruby, PHP, C, C++, Swift, Kotlin, Scala |
+| Detected when those files are in the scan | Shell, SQL |
+
+For Rust, Ruby, PHP, C, C++, Swift, Kotlin, and Scala, the dependency graph and code health pages say the language is not supported yet. A score is printed only for JavaScript, TypeScript, Python, Go, Java, and C#. Framework and test-tool detection reads workspace packages and uv workspace members, as well as the root manifest: Django, FastAPI, Flask, Gin, Echo, Fiber, Actix, Rocket, React, Next.js, Vue, Angular, Express, NestJS, and Svelte.
+
+## Documents
+
+RepoLens writes 17 document types for three audiences. Route Map and GraphQL Schema are skipped when the repository has no routes or GraphQL schema.
+
+| Audience | Documents |
+|---|---|
+| Stakeholders | Executive Summary |
+| Mixed | System Overview, Business Domains, Route Map, Data Flows, Change Impact, System Map, Architecture Drift, Code Health |
+| Engineers | Architecture Overview, Module Catalog, API Surface, Developer Onboarding, GraphQL Schema, TypeScript Type Graph, Dependency Graph, Security Hotspots |
+
+Two modes: Deterministic (free, fast, always works) or AI-Enhanced (optional: GitHub Models, OpenAI, Anthropic, Google, Azure, Ollama). See [AI.md](AI.md).
+
+Published system maps are Unicode diagrams drawn from import edges. RepoLens does not emit Mermaid.
+
+A generated System Overview includes a technical profile from the repository manifests, for example tech stack, languages, build tools, testing, architecture size, API coverage, and UI pages.
+
+When a pull request runs `repolens comment` or the GitHub Action `command: comment`, the sticky comment lists modules changed, new endpoints, and modified routes. Copy-paste workflows are in [INSTALLATION.md](INSTALLATION.md).
+
 ## How RepoLens Works
 
 ```
@@ -26,12 +56,14 @@ from patterns    stack patterns      with insights       + Confluence pages
 - Identifies test frameworks (Vitest, Jest, Playwright)
 - Scores code health for JavaScript/TypeScript, Python, Go, Java, and C# (regex complexity, not an AST)
 - Builds an import graph for JavaScript/TypeScript, Python, Go, Java, and C#. Java and C# edges come from type names (`java-csharp.js`): Java imports, on-demand and static imports, same-package types, and Maven/Gradle modules; C# `using` directives resolved in the enclosing namespace, global usings, and `.csproj` project references. Their cycles are listed between packages / namespaces, not classes, one strongly connected group per entry. JS/TS path aliases (tsconfig `paths`, Vite `resolve.alias`) resolve to local files (`path-aliases.js`). Comments, strings, and Node.js built-ins are skipped. Python `TYPE_CHECKING` blocks, function-local imports, and imports under `if __name__ == "__main__":` are not runtime edges; `from pkg import submodule` resolves to the submodule when it exists. TypeScript type-only imports are not runtime edges: `import type` / `export type` / all-`type` specifier lists, and imports the compiler removes because every name is an interface or type alias or is used only in type positions (`ts-elision.js`; off under `verbatimModuleSyntax`, `preserveValueImports`, `importsNotUsedAsValues: "preserve"`, `erasableSyntaxOnly`, and in decorated files under `emitDecoratorMetadata`; usage inference is also off when part of the tsconfig `extends` chain is not in the checkout). Cycles that close only through them are listed as type-only cycles and not counted. Go `*_test.go` files are not graph nodes. Go hub rows are packages, not files
-- Infers module relationships and dependencies. Pattern names cite the path token or import that matched. Test files are not evidence, and neither are the generic folder names `src` and `lib`. A package with `main`, `module`, or `exports` is a library, so it gets no CLI pattern. "Next.js App Router" is reported only when Next.js is detected, so a Go package named `app` is not that pattern. "API route pattern" requires an `api`, `routes`, `router`, or `endpoint` directory. A `controller` or `handler` directory counts for JavaScript, TypeScript, or a detected web framework, including Django, FastAPI, and Flask. Go with none of those does not get that pattern
+- A side-effect import of a comment-only or JSDoc-only file (`@typedef`, `@callback`, or a file that only imports another such file) is a type-only edge (`jsdoc`). It is not a runtime architecture hub and is not flagged to consider splitting. `src/api` in a library with no HTTP routes is "Public library API" in the module catalog, onboarding, the system map, and `repolens ask`. Express, FastAPI, and Next.js API modules stay route handlers
+- Infers module relationships and dependencies. Pattern names cite the path token or import that matched. Test files are not evidence, and neither are the generic folder names `src` and `lib`. A package with `main`, `module`, or `exports` is a library, so it gets no CLI pattern. "Next.js App Router" is reported only when Next.js is detected, so a Go package named `app` is not that pattern. "API route pattern" for a directory named `api` requires a web framework or a detected HTTP route. `routes`, `router`, and `endpoint` directories still count. A `controller` or `handler` directory counts for JavaScript, TypeScript, or a detected web framework, including Django, FastAPI, and Flask. Go with none of those does not get that pattern
 - A Go package directory is labeled "Go library package", including nested packages such as `zapcore` and packages in a module that also ships `cmd/` (grpc-go `balancer/rls`). A keyword label such as "Shared utilities" still wins. A `package main` file under `internal/` that is not `internal/cmd` (a README generator, for example) does not make the repository a CLI. `cmd/` and `internal/cmd` still do. A directory named `router` is an API route pattern only for a web stack, same as `controllers`. A product module imported only by test files is not called shared infrastructure. The importing file is what counts, so `src/a/helper.test.js` is a test even though its module is `src/a`. A configured domain hint wins over that Go library label
 - Express-style `router.get` paths that contain `${...}` are not endpoints. `*.test-d.ts` and `*.spec-d.ts` are test files. Fixture tokens in `mocks.ts`, `mock.ts`, and `*.mock.ts` are not high-severity hardcoded secrets
 - `repolens ask` on a language with no import graph (Rust, for example) says that language is not supported. It does not say the repository has no cycles, hubs, or orphan files. `where is` also searches scanned module names, so `src` is cited when that module was scanned. The JSON shape is unchanged
 - The system map matches files to modules without treating a dotted directory name (`.Contracts`) as a file extension. Import totals are counts of imports, and the module count is separate
 - MCP tools on a repository with no `.repolens.yml` use the same language detection as `repolens demo` and `repolens ask`
+- `repolens cross-repo` and MCP `analyze_cross_repo` scan two or more local repositories and report only relationships found in manifests and graphs. See [CROSS_REPO.md](CROSS_REPO.md)
 
 **Render Phase:**
 - Groups files into modules based on `module_roots`. A file directly under a root belongs to the root, so a flat `src/` is one module
@@ -100,6 +132,7 @@ repolens/
 ├── src/
 │   ├── cli.js               # Command orchestration + banner
 │   ├── ask/                 # Grounded Q&A (repolens ask, MCP ask, comment lines)
+│   ├── cross-repo/          # Cross-repository analysis (CLI and MCP)
 │   ├── mcp/                 # MCP tools and stdio server
 │   │   ├── server.js
 │   │   ├── tools.js

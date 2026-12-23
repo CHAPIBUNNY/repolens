@@ -178,6 +178,7 @@ features:
 | `webhooks.events` | array | No | `publish`, `drift`, and/or `cycles`. Omitted means all three. |
 | `webhooks.timeoutMs` | number | No | Per-attempt timeout in milliseconds. Integer from 1000 to 30000 (default: `10000`). |
 | `webhooks.retries` | number | No | Extra attempts after the first. Integer from 0 to 3 (default: `2`). Network errors, timeouts, and HTTP 408, 429, and 5xx are retried. |
+| `cross_repo.repositories` | array | No | Local directories for `repolens cross-repo` when no paths are passed. Relative paths resolve from the config file. See [CROSS_REPO.md](CROSS_REPO.md). |
 | `scan.include` | array | Yes | Glob patterns for files to scan. Absolute patterns are rejected. |
 | `scan.ignore` | array | Yes | Glob patterns to exclude. The key is `ignore`. `scan.exclude` is not a config field. Your patterns are always applied. |
 | `scan.include_dev_artifacts` | boolean | No | Default `false`. Snapshot directories (`__snapshots__`, `*.snap`), `sample`/`samples`, `example`/`examples`, `tutorial`/`tutorials`, `fixture`/`fixtures`/`__fixtures__`, `e2e-fixture`/`e2e-fixtures`, and `generated` are skipped (file count, orphans, type graph, onboarding priority, and entry-point flows). Set `true` to scan them. Patterns you put in `scan.ignore` still apply. |
@@ -195,7 +196,7 @@ features:
 
 ## What actually gets generated
 
-`repolens badge` and `repolens comment` do not read `.repolens.yml`. They score or diff the git tree directly. `repolens comment --ai` still does not read `ai.enabled` from the file; it uses `REPOLENS_AI_ENABLED` and a provider key in the environment. `repolens ask` does read `.repolens.yml` when one is present (scan globs and `ai.enabled` for `--ai`). With no config it uses the same language detection as `demo`. Ask stays deterministic unless `--ai` is passed. See [ASK.md](ASK.md). `publish` builds the document plan in `src/ai/document-plan.js` (17 documents). `documentation.sections` filters that plan when it is set. Otherwise `features` can turn individual documents off. With neither filter, all 17 are generated. Each generated Markdown document ends with the Docs by RepoLens badge unless `branding` is off.
+`repolens badge` and `repolens comment` do not read `.repolens.yml`. They score or diff the git tree directly. `repolens comment --ai` still does not read `ai.enabled` from the file; it uses `REPOLENS_AI_ENABLED` and a provider key in the environment. `repolens ask` does read `.repolens.yml` when one is present (scan globs and `ai.enabled` for `--ai`). `repolens cross-repo` reads `cross_repo.repositories` when no paths are passed. With no config it uses the same language detection as `demo`. Ask stays deterministic unless `--ai` is passed. See [ASK.md](ASK.md). `publish` builds the document plan in `src/ai/document-plan.js` (17 documents). `documentation.sections` filters that plan when it is set. Otherwise `features` can turn individual documents off. With neither filter, all 17 are generated. Each generated Markdown document ends with the Docs by RepoLens badge unless `branding` is off.
 
 `outputs.pages` is still required, and its keys are the frozen schema allowlist:
 

@@ -27,7 +27,7 @@ import { isNonProductPath, isTestPath } from "../utils/path-roles.js";
 import { cycleConcern, cycleHealthPenalty, cycleInsight, cycleStatusCell } from "../analyzers/cycle-priority.js";
 import { info, warn } from "../utils/logger.js";
 import { jvmModuleShortLabel } from "../core/jvm-modules.js";
-import { stripContainerSegments } from "../analyzers/domain-inference.js";
+import { projectHasHttpApiEvidence, stripContainerSegments } from "../analyzers/domain-inference.js";
 
 // Strip conversational patterns that LLMs sometimes inject into documentation
 const CONVERSATIONAL_PATTERNS = [
@@ -476,7 +476,7 @@ The system is built on a modern technology foundation:\n\n`;
     for (const [type, mods] of Object.entries(typeGroups)) {
       output += `**${formatModuleType(type)}** — ${mods.length} module${mods.length === 1 ? '' : 's'}\n\n`;
       for (const m of mods.slice(0, 4)) {
-        const desc = describeOnboardingModule(m.key);
+        const desc = moduleRole(m.key, context);
         output += `- \`${m.key}\` — ${m.fileCount} files — ${desc}\n`;
       }
       if (mods.length > 4) {
@@ -629,7 +629,7 @@ ${context.domains.map(d => `| ${d.name} | ${d.moduleCount} | ${d.fileCount} | ${
       output += `| Module | Purpose |\n`;
       output += `|--------|----------|\n`;
       for (const mod of domain.topModules.slice(0, 5)) {
-        const modPurpose = describeOnboardingModule(mod);
+        const modPurpose = moduleRole(mod, context);
         output += `| \`${mod}\` | ${modPurpose} |\n`;
       }
       if (domain.topModules.length > 5) {
@@ -687,7 +687,7 @@ ${context.domains.map(d => `| ${d.name} | ${d.moduleCount} | ${d.fileCount} | ${
     output += `|--------|-----------|------|\n`;
     for (const hub of depGraph.stats.hubs.slice(0, 6)) {
       const consumers = hub.importedBy;
-      const role = describeOnboardingModule(hub.key);
+      const role = moduleRole(hub.key, context);
       output += `| \`${hub.key}\` | ${consumers} modules | ${role} |\n`;
     }
     output += `\n`;
@@ -793,7 +793,7 @@ function getFallbackArchitectureOverview(context, enrichment = {}) {
       output += `| Module | Files | Description |\n`;
       output += `|--------|-------|-------------|\n`;
       for (const m of mods.slice(0, 5)) {
-        const desc = describeOnboardingModule(m.key);
+        const desc = moduleRole(m.key, context);
         output += `| \`${m.key}\` | ${m.fileCount} | ${desc} |\n`;
       }
       if (mods.length > 5) {
@@ -1026,7 +1026,7 @@ Even without identified flows, we can understand data movement through the impor
         output += `These highly-imported modules are probable data aggregation points:\n\n`;
         for (const hub of depGraph.stats.hubs.slice(0, 5)) {
           const shortName = hub.key.split("/").pop();
-          const role = describeOnboardingModule(hub.key);
+          const role = moduleRole(hub.key, context);
           output += `- **\`${shortName}\`** — ${hub.importedBy} consumers — ${role}\n`;
         }
         output += "\n";
@@ -1107,7 +1107,7 @@ Even without identified flows, we can understand data movement through the impor
       output += `|--------|------|\n`;
       for (const mod of flow.modules.slice(0, 8)) {
         const shortMod = mod.split("/").pop();
-        const role = describeOnboardingModule(mod);
+        const role = moduleRole(mod, context);
         output += `| \`${shortMod}\` | ${role} |\n`;
       }
       if (flow.modules.length > 8) {
@@ -1168,7 +1168,7 @@ Even without identified flows, we can understand data movement through the impor
       output += `|-----|---------|------|\n`;
       for (const hub of depGraph.stats.hubs.slice(0, 5)) {
         const shortName = hub.key.split("/").pop();
-        const role = describeOnboardingModule(hub.key);
+        const role = moduleRole(hub.key, context);
         output += `| \`${shortName}\` | ${hub.importedBy} files | ${role} |\n`;
       }
       output += "\n";
@@ -1249,7 +1249,7 @@ ${context.repoRoots.map(root => {
     // No src/lib/app folder: point at the largest product modules this scan found,
     // not at a generic `src/` that may not exist.
     const productModules = (context.topModules || [])
-      .filter((mod) => mod.type !== "test" && !mod.docsSite && !isNonProductPath(mod.key) && !/\/src\/(test|it|jmh)\//.test(`${mod.key}/`))
+      .filter((mod) => mod.type !== "test" && !mod.docsSite && !isNonProductPath(mod.key) && !/^docs_src(\/|$)/.test(mod.key || "") && !/\/src\/(test|it|jmh)\//.test(`${mod.key}/`))
       .slice(0, 3);
     if (productModules.length > 0) {
       output += `Start with the largest source modules:\n\n`;
@@ -1317,7 +1317,7 @@ ${context.repoRoots.map(root => {
     output += `\n### Key Integration Points\n\n`;
     output += `These modules are imported by many other files. Changes here have wide impact:\n\n`;
     for (const hub of depGraph.stats.hubs.slice(0, 5)) {
-      const role = describeOnboardingModule(hub.key);
+      const role = moduleRole(hub.key, context);
       output += `- **\`${hub.key}\`** — Used by ${hub.importedBy} files — ${role}\n`;
     }
     output += `\n⚠️ **Caution:** Be extra careful when modifying these files. Consider the ripple effects.\n`;
@@ -1482,6 +1482,7 @@ function groupModulesByType(topModules) {
 function formatModuleType(type) {
   const labels = {
     api: "API Layer",
+    "public-api": "Public API",
     ui: "UI Components",
     library: "Shared Libraries",
     hooks: "React Hooks",
@@ -1540,7 +1541,9 @@ function describeRoot(root) {
   const lastSeg = lower.split("/").pop();
   if (/^src$|^lib$/.test(lower)) return "Application source code";
   if (/^test|^__test|^spec/.test(lastSeg)) return "Test suites";
-  if (/^docs?$|^documentation$|^docs?[-_]/.test(lastSeg)) return "Documentation";
+  if (/^docs?$|^documentation$|^docs?[-_]|^docs_src$/.test(lastSeg)) return "Documentation";
+  if (/^shell$/.test(lastSeg)) return "Shell integration scripts";
+  if (/^man$/.test(lastSeg)) return "Manual pages";
   if (/^bin$|^scripts?$/.test(lastSeg)) return "CLI entry points and scripts";
   if (/^config/.test(lastSeg)) return "Configuration files";
   if (/^public$|^static$|^assets$/.test(lastSeg)) return "Static assets";
@@ -1568,8 +1571,8 @@ function describeRoot(root) {
 const GENERIC_CONTAINER_SEGMENTS = new Set(["src", "lib", "libs", "source", "sources", "app", "packages", "pkg", "internal"]);
 
 const MODULE_DESCRIPTION_RULES = [
-  [/auth/, "Authentication and authorization logic"],
-  [/api|route|endpoint/, "API layer and route handlers"],
+  [/\bauth\b/, "Authentication and authorization logic"],
+  [/route|endpoint/, "API layer and route handlers"],
   [/component|widget|^ui$/, "User interface components"],
   [/hook/, "Custom hooks and shared state logic"],
   [/util|helper/, "Utility and helper functions"],
@@ -1612,7 +1615,17 @@ function titleizeSegment(segment) {
   return clean ? clean.charAt(0).toUpperCase() + clean.slice(1) : "Project";
 }
 
-export function describeOnboardingModule(key) {
+function libraryOrHttpApiLabel(segment, evidence) {
+  const bare = String(segment || "").toLowerCase().replace(/\.[a-z0-9]+$/i, "");
+  if (!/^apis?$/.test(bare)) return null;
+  return evidence?.http ? "API layer and route handlers" : "Public library API";
+}
+
+function moduleRole(key, context) {
+  return describeOnboardingModule(key, { http: projectHasHttpApiEvidence(context) });
+}
+
+export function describeOnboardingModule(key, evidence = {}) {
   // JVM package modules are described by their package, test source sets by the set name.
   if (jvmModuleShortLabel(key)) {
     const typed = stripContainerSegments(key);
@@ -1629,12 +1642,16 @@ export function describeOnboardingModule(key) {
   // The module's own name decides first. A parent folder like `lib/` is only a container,
   // so `lib/ogg` is not "utility functions" just because it lives under lib.
   if (isTestLikeSegment(last)) return "Test infrastructure";
+  const ownApi = libraryOrHttpApiLabel(last, evidence);
+  if (ownApi) return ownApi;
   for (const [pattern, description] of MODULE_DESCRIPTION_RULES) {
     if (pattern.test(last)) return description;
   }
   if (GENERIC_CONTAINER_SEGMENTS.has(last) && segments.length === 1) return "Application source code";
   for (const segment of parents) {
     if (isTestLikeSegment(segment)) return "Test infrastructure";
+    const parentApi = libraryOrHttpApiLabel(segment, evidence);
+    if (parentApi) return parentApi;
     for (const [pattern, description] of MODULE_DESCRIPTION_RULES) {
       if (pattern.test(segment)) return description;
     }
@@ -1651,6 +1668,7 @@ function inferDomainCapability(name) {
   if (/content|cms|article|post|blog/.test(lower)) return "Content creation and editorial workflow";
   if (/search|discovery|find|browse/.test(lower)) return "Search and content discovery";
   if (/notif|alert|email|sms|push/.test(lower)) return "User notifications and messaging";
+  if (/public api/.test(lower)) return "Functions other programs import";
   if (/api|endpoint|rest|graphql/.test(lower)) return "External API interface layer";
   if (/ui|component|widget|button/.test(lower)) return "Reusable visual interface elements";
   if (/hook|state|redux|store/.test(lower)) return "Application state and data flow management";
@@ -1676,6 +1694,7 @@ function inferDomainCapability(name) {
 function getLayerResponsibility(type) {
   const responsibilities = {
     api: "Handles HTTP requests, input validation, and response formatting",
+    "public-api": "Public functions other programs import",
     ui: "Renders user interface elements and manages component state",
     library: "Provides shared utilities and abstractions used across modules",
     hooks: "Encapsulates reusable stateful logic and side effects",
@@ -1854,7 +1873,7 @@ function getLayerInsight(name, fileCount, moduleCount) {
   if (/util|helper|common|shared/i.test(lower)) return "Shared infrastructure — high reuse";
   if (/test/i.test(lower)) return "Quality assurance — critical for refactoring";
   if (/api|endpoint|route/i.test(lower)) return "External interface — versioning important";
-  if (/auth/i.test(lower)) return "Security-critical — extra review needed";
+  if (/\bauth\b/i.test(lower)) return "Security-critical. Extra review needed";
   return "Standard domain";
 }
 
@@ -2020,6 +2039,7 @@ function getLanguageLearningTip(languages) {
 function getModuleImportance(key, type, fileCount) {
   if (type === "test" || isTestPath(key)) return "Test suite — not the product";
   if (type === "api") return "External interface — understand inputs/outputs";
+  if (type === "public-api") return "Public library API: functions other programs import";
   if (type === "app" || type === "state") return "Central logic — understand data flow";
   if (type === "ui") return "User experience — see visible behavior";
   if (type === "library") return "Shared code — reused throughout";

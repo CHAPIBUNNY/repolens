@@ -14,11 +14,12 @@ The command is `repolens mcp`. `repolens mcp --help` prints that command's usage
 | `get_dependency_graph` | Import dependency graph | No |
 | `get_architecture_diff` | Architecture diff. `baseRef` compares against the working tree. Set `headRef` as well to diff two git refs | No |
 | `ask` | Answer a question from the dependency graph. JSON `{question, answer, citations, mode}`. Deterministic unless `deterministic` is `false` | No |
+| `analyze_cross_repo` | Compare two or more repositories inside the workspace. JSON schema `repolens.cross-repo.v1`, or markdown when `format` is `markdown`. Paths stay inside the workspace | No |
 | `generate_docs` | Writes the Markdown set into `outputDir` | Yes |
 
 When the workspace has no `.repolens.yml`, the tools use the same language detection as `repolens demo` and `repolens ask` (`scan.include` and `module_roots`). A fixed root list is not used.
 
-Every `root` and `outputDir` value has to stay inside the workspace. The workspace is `REPOLENS_WORKSPACE` when that variable is set, otherwise the process working directory. Absolute paths and `..` that leave the workspace are rejected. The same path helpers used by the CLI (`isInsideRoot`, `resolveOutputDir`) enforce that.
+Every `root`, `outputDir`, and `analyze_cross_repo` path has to stay inside the workspace. The workspace is `REPOLENS_WORKSPACE` when that variable is set, otherwise the process working directory. Absolute paths and `..` that leave the workspace are rejected. The same path helpers used by the CLI (`isInsideRoot`, `resolveOutputDir`) enforce that.
 
 `generate_docs` and `ask` are deterministic by default (`deterministic: true`). Deterministic mode turns AI off for that call and does not make network calls. Pass `deterministic: false` only when you want the normal AI providers, which do use the network. `ask` then sends graph facts and the question, never source code, and drops citations that are not in the graph. The same rules are in [ASK.md](ASK.md).
 
@@ -106,6 +107,18 @@ Point the server at a repository other than the current directory:
 REPOLENS_WORKSPACE=/path/to/repo npx --force --yes @chappibunny/repolens mcp
 ```
 
+## Use with Cline
+
+Open Cline, then MCP Servers, then Installed, then Configure MCP Servers. Paste this into `cline_mcp_settings.json` and save:
+
+```json
+{"mcpServers":{"repolens":{"command":"npx","args":["-y","@chappibunny/repolens","mcp"]}}}
+```
+
+Cline starts the server with no install step (Node 18+ required). It reads the directory the server starts in. To point it at a specific repo, add `"env": {"REPOLENS_WORKSPACE": "/absolute/path/to/repo"}`. Eight tools appear: `get_system_overview`, `list_modules`, `get_api_surface`, `get_dependency_graph`, `get_architecture_diff`, `ask`, `analyze_cross_repo`, `generate_docs`. Step-by-step agent instructions are in [llms-install.md](../llms-install.md).
+
+If `npx` reports `Unknown command: mcp`, an `.npmrc` with `min-release-age` (or an old npx cache) resolved a release older than 1.14.0. Use `npx -y @chappibunny/repolens@latest mcp` or clear `~/.npm/_npx`.
+
 ## Registry
 
 `package.json` sets `mcpName` to `io.github.CHAPIBUNNY/repolens`. The repo root `server.json` uses that same name. The registry treats the GitHub username as case-sensitive, so the `CHAPIBUNNY` segment stays uppercase. The description is 100 characters or fewer. The package is `@chappibunny/repolens` with stdio transport. `smithery.yaml` starts the same command for Smithery.
@@ -114,6 +127,6 @@ Publishing to the MCP Registry is done by `.github/workflows/mcp-registry.yml` a
 
 ## GitHub Action
 
-The root `action.yml` is a composite action named **RepoLens Architecture Docs**. `publish`, `demo`, and `doctor` install the published npm package. `comment` posts one sticky architecture-diff pull request comment from this repository's source. `badge` writes a shields.io code-health JSON file and a square SVG the same way. See the README for copy-paste workflows. The comment needs `GITHUB_TOKEN` with `pull-requests: write`. Fork pull requests get a job summary instead. Listing the action on the GitHub Marketplace is done from a GitHub Release, not from this file. [RELEASE.md](RELEASE.md) has those steps.
+The root `action.yml` is a composite action named **RepoLens Architecture Docs**. `publish`, `demo`, and `doctor` install the published npm package. `comment` posts one sticky architecture-diff pull request comment from this repository's source. `badge` writes a shields.io code-health JSON file and a square SVG the same way. Copy-paste workflows are in [INSTALLATION.md](INSTALLATION.md). The comment needs `GITHUB_TOKEN` with `pull-requests: write`. Fork pull requests get a job summary instead. Listing the action on the GitHub Marketplace is done from a GitHub Release, not from this file. [RELEASE.md](RELEASE.md) has those steps.
 
 Assistants that recommend RepoLens should read [llms.txt](../llms.txt) and [llms-full.txt](../llms-full.txt). Those files describe install, this MCP server, the CLI, and the badge.

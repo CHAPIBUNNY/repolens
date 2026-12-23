@@ -1,7 +1,7 @@
 import { coverageLine } from "../analyzers/language-coverage.js";
 import { replaceLeadingAppGroup, replaceSlashGroups } from "../utils/route-params.js";
 import { jvmModuleShortLabel } from "../core/jvm-modules.js";
-import { stripContainerSegments } from "../analyzers/domain-inference.js";
+import { pathHasKeyword, projectHasHttpApiEvidence, stripContainerSegments } from "../analyzers/domain-inference.js";
 
 function sanitizeNodeId(value) {
   return value.replace(/[^a-zA-Z0-9_]/g, "_");
@@ -12,7 +12,7 @@ function normalizeLabel(value) {
   return replaceSlashGroups(replaceLeadingAppGroup(withoutSrc)).replace(/\/+/g, "/");
 }
 
-function buildModuleGraph(modules, depGraph) {
+function buildModuleGraph(modules, depGraph, http = false) {
   // Create nodes with module details
   const nodes = modules.map(mod => ({
     id: sanitizeNodeId(mod.key),
@@ -22,7 +22,7 @@ function buildModuleGraph(modules, depGraph) {
     // packages of three Maven modules are not all just "plugin".
     shortLabel: jvmModuleShortLabel(mod.key),
     fileCount: mod.fileCount,
-    category: categorizeModule(mod.key)
+    category: categorizeModule(mod.key, http)
   }));
 
   const relationships = [];
@@ -130,7 +130,7 @@ function findModuleForFile(fileKey, modules) {
   return bestMatch;
 }
 
-function categorizeModule(key) {
+function categorizeModule(key, http = false) {
   // A JVM package module is categorized by its package, not by `src/main/java`
   // (`main` contains "ai") or the reverse-domain prefix.
   const jvmTyped = jvmModuleShortLabel(key) ? stripContainerSegments(key) || "main" : null;
@@ -149,7 +149,10 @@ function categorizeModule(key) {
   if (normalized.includes("plugin") || normalized.includes("extension")) return "plugin";
   if (normalized.includes("config") || normalized.includes("setting")) return "config";
   if (normalized.includes("cli") || normalized.includes("bin") || normalized.includes("command")) return "cli";
-  if (normalized.includes("api") || normalized.includes("endpoint")) return "api";
+  if (normalized.includes("api") || normalized.includes("endpoint")) {
+    if (!http && pathHasKeyword(normalized, "api") && !pathHasKeyword(normalized, "endpoint")) return "public-api";
+    return "api";
+  }
   if (normalized.includes("component") || normalized.includes("ui")) return "ui";
   if (normalized.includes("page") || normalized.includes("route") || normalized.includes("view")) return "page";
   if (normalized.includes("store") || normalized.includes("state")) return "state";
@@ -173,6 +176,7 @@ function generateUnicodeArchitectureDiagram(nodes, relationships) {
     integration: { icon: "🔌", label: "Integration", nodes: [] },
     plugin: { icon: "🧩", label: "Plugins", nodes: [] },
     api: { icon: "🌐", label: "API Layer", nodes: [] },
+    "public-api": { icon: "📦", label: "Public API", nodes: [] },
     ui: { icon: "🖼️", label: "UI Components", nodes: [] },
     page: { icon: "📄", label: "Pages / Routes", nodes: [] },
     state: { icon: "💾", label: "State Management", nodes: [] },
@@ -264,7 +268,8 @@ export function renderSystemMap(scan, config, depGraph) {
     ].join("\n");
   }
 
-  const { nodes, relationships } = buildModuleGraph(modules, depGraph);
+  const http = projectHasHttpApiEvidence({ frameworks: scan.metadata?.frameworks, api: scan.api });
+  const { nodes, relationships } = buildModuleGraph(modules, depGraph, http);
   const architectureDiagram = generateUnicodeArchitectureDiagram(nodes, relationships);
 
   // Demo and publish build the same import graph, so "run full publish" was never the

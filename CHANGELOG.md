@@ -2,6 +2,57 @@
 
 All notable changes to RepoLens will be documented in this file.
 
+## Unreleased
+
+### Fixes
+
+- Python framework detection reads declared runtime dependencies. A GitHub URL or a test-only `fastapi` extra no longer labels a library as FastAPI.
+- `ask` answers Go file import questions from the package node, so `main.go` is not reported as having no imports.
+- The code-health badge skips `tutorial/` the same way `demo` does, and both keep `docs_src/tutorial` documentation examples.
+- `ask` and `cross-repo` health scores use the same JSDoc and security inputs as `demo` and `badge`.
+- `ask` cycle answers mention type-only cycles even when runtime cycles exist.
+- Scan language labels say TypeScript when the tree is `.ts`, and they do not list C from `CMakeLists.txt` alone.
+- `Tools/changelog-authors` is not described as authentication.
+- fzf-style `shell/`, `plugin/`, and `man/` folders stay visible in onboarding and `ask`. Go tests are listed next to Minitest when both exist.
+- sqlmodel onboarding starts at the library package, not `docs_src`.
+- Review follow-up: Go `ask` import answers use each file's own import list, badge scoring keeps Java package folders named `tutorial`, Maven manifests still label Java when sources sit below the language walk, and FastAPI detection accepts environment markers, direct references, and commented TOML headers.
+
+### Branding
+
+- Replace the emerald aperture icon with the Concept 2 mark: a deep navy tile with a split cyan and white ring and grid glyphs. Updates `assets/logo-400.png`, `assets/Avatar.png`, `assets/logo.svg`, `assets/social-preview.png`, `gallery/assets/logo.png`, and `gallery/assets/favicon.ico` (16, 32, and 48 px). Discord notifications now use `assets/logo-400.png` as the webhook avatar.
+
+### Docs
+
+- Tightened the README landing page and added `assets/terminal-setup.gif`, a recording of `init`, `publish`, and `ask` on expressjs/express. CLI commands, exit codes, Action workflows, and badge hosting moved to `docs/INSTALLATION.md`. Cline setup moved to `docs/MCP.md`. Language coverage and document types moved to `docs/ARCHITECTURE.md`.
+
+## 1.21.0 (2026-12-21)
+
+Cross-repository architecture analysis, dependency updates, and a docs pass. `configVersion` stays 1. `ask --json` is still `{question, answer, citations, mode}`.
+
+### Cross-repository analysis
+
+- `repolens cross-repo <paths...>` scans two or more local directories and reports shared package names, declared or path-based references between those repositories, overlapping dependencies and tech stacks, and aggregated module, cycle, and health metrics with file citations. The default output is Markdown. `--json` prints schema `repolens.cross-repo.v1`. `--out` writes the report to a file. No model is called.
+- With no paths, the command reads `cross_repo.repositories` from `.repolens.yml`. That field is optional on schema v1. Existing configs keep working.
+- Paths must be existing directories. Null bytes, control characters, and shell metacharacters are rejected. CLI paths may name a sibling directory. Secrets in the report are redacted.
+- MCP tool `analyze_cross_repo` runs the same engine. Paths stay inside the workspace. `format` is `json` (default) or `markdown`. The tool is read-only and deterministic.
+- Details are in [docs/CROSS_REPO.md](docs/CROSS_REPO.md).
+
+### Dependencies
+
+- `@modelcontextprotocol/sdk` 1.32.3.
+- `js-yaml` 5.6.1.
+- `tinyexec` 1.6.0 (dev).
+- GitHub Actions: `actions/upload-pages-artifact` 5.0.1, `softprops/action-gh-release` 3.0.6, `actions/upload-artifact` 7.0.2. The doc-quality workflow uploads artifacts and does not download them, so there is no `actions/download-artifact` pin to keep in step. `upload-artifact` 7 still accepts `name`, `path`, and `if-no-files-found`.
+
+## 1.20.3 (2026-12-17)
+
+Honesty fixes from isomorphic-git/isomorphic-git. `configVersion` stays 1. `ask --json` is still `{question, answer, citations, mode}`.
+
+### Fixes
+
+- A side-effect import of a comment-only or JSDoc-only file (`import '../typedefs.js'`, including a file that only imports another such file, and `export {}` with typedefs) is a type-only edge. It is not a runtime architecture hub and is not flagged to consider splitting. Runtime hubs such as `utils/join`, `assertParameter`, and `FileSystem` stay in the hub table.
+- `src/api` in a library with no HTTP routes is "Public library API" in the module catalog, architecture docs, the system map, and `repolens ask`. It is not "API route handlers" or "HTTP route handlers". Express, FastAPI, and Next.js API modules still get the HTTP route-handler description. A directory named `api` is an API route pattern only when a web framework or a detected HTTP route is present. A JavaScript `src/router` is unchanged.
+
 ## 1.20.2 (2026-12-16)
 
 Follow-up fixes from the review of 1.20.1. `configVersion` stays 1. `ask --json` is still `{question, answer, citations, mode}`.

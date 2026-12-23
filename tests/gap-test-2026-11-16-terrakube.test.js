@@ -421,8 +421,9 @@ describe("1d. JVM module descriptions use the package, not the Maven module (rev
     expect(describeOnboardingModule("api/src/main/java/io/terrakube/api/plugin")).toBe("Plugin module");
     expect(describeOnboardingModule("api/src/main/java/io/terrakube/api/repository")).toBe("Data access layer");
     expect(describeOnboardingModule("api/src/test/java")).toBe("Test infrastructure");
-    // Non-JVM paths keep the folder rules.
-    expect(describeOnboardingModule("src/api")).toBe("API layer and route handlers");
+    // A folder named api is a public library API until HTTP evidence says otherwise.
+    expect(describeOnboardingModule("src/api")).toBe("Public library API");
+    expect(describeOnboardingModule("src/api", { http: true })).toBe("API layer and route handlers");
   });
 });
 

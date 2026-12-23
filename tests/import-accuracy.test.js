@@ -327,16 +327,29 @@ describe("pattern descriptions", () => {
     );
     expect(httpx.patterns.some((pattern) => pattern.startsWith("API route pattern"))).toBe(false);
 
-    const routes = buildAIContext(
+    const libraryApi = buildAIContext(
       {
         filesCount: 1,
         modules: [{ key: "src/api/users.js", fileCount: 3 }],
         api: [],
         pages: [],
-        metadata: {},
+        metadata: { languages: new Set(["JavaScript"]), frameworks: [], projectKind: "library" },
       },
       { project: { name: "app" } },
       { nodes: [], edges: [], cycles: [], externalDeps: [], stats: { cycles: 0, totalEdges: 0 } },
+    );
+    expect(libraryApi.patterns.some((pattern) => pattern.startsWith("API route pattern"))).toBe(false);
+
+    const routes = buildAIContext(
+      {
+        filesCount: 1,
+        modules: [{ key: "src/api/users.js", fileCount: 3 }],
+        api: [{ file: "src/api/users.js", path: "/users", methods: ["GET"] }],
+        pages: [],
+        metadata: { frameworks: ["Express"] },
+      },
+      { project: { name: "app" } },
+      { nodes: [], edges: [], cycles: [], externalDeps: ["express"], stats: { cycles: 0, totalEdges: 0 } },
     );
     const api = routes.patterns.find((pattern) => pattern.startsWith("API route pattern"));
     expect(api).toContain("src/api/users.js");

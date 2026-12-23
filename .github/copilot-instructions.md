@@ -15,7 +15,7 @@
 RepoLens is an AI-assisted documentation intelligence system that generates architecture documentation for both technical and non-technical audiences. It analyzes codebases, infers business context and data flows, and creates audience-aware documentation using optional AI enhancement. It operates autonomously via GitHub Actions and can be triggered locally.
 
 **npm Package:** `@chappibunny/repolens`  
-**Version:** 1.20.2  
+**Version:** 1.21.0  
 **Status:** Production-ready, stable (v1.0+ with semver guarantees)  
 **License:** MIT  
 **Repository:** https://github.com/CHAPIBUNNY/repolens  
@@ -172,7 +172,10 @@ docs/                     # Secondary documentation (moved from root)
   TELEMETRY.md            # Telemetry documentation
   TROUBLESHOOTING.md      # Common issues and solutions
 assets/                   # Static assets
-  Avatar.png              # Project avatar/logo (emerald aperture icon)
+  Avatar.png              # Project avatar/logo (Concept 2 navy tile)
+  logo.svg                # Scalable Concept 2 logo
+  logo-400.png            # 400x400 Concept 2 logo
+  social-preview.png      # 1280x640 social preview
 scripts/                  # Helper scripts
   demo-interactive.sh     # Interactive demo script
 ```
@@ -190,10 +193,11 @@ scripts/                  # Helper scripts
 - `repolens migrate` - Migrate legacy workflows + config files (adds `configVersion: 1` if missing)
 - `repolens uninstall` - Remove all RepoLens-generated files
 - `repolens feedback` - Send feedback to the RepoLens team
-- `repolens mcp` - stdio MCP server. `repolens-mcp` is the same entry. No telemetry and no update check. Logs go to stderr. Tools include `ask` (deterministic unless `deterministic: false`)
+- `repolens mcp` - stdio MCP server. `repolens-mcp` is the same entry. No telemetry and no update check. Logs go to stderr. Tools include `ask` (deterministic unless `deterministic: false`) and `analyze_cross_repo`
 - `repolens badge` - shields.io code-health JSON, SVG, or markdown. Does not call a model
 - `repolens comment --base <ref> --head <ref>` - architecture diff. Does not call a model unless `--ai` or `REPOLENS_COMMENT_AI=true` with AI enabled
 - `repolens ask "<question>"` - graph Q&A with citations. `--json` prints the VS Code contract. Deterministic unless `--ai`
+- `repolens cross-repo <paths...>` - compare local repositories from parsed manifests and graphs. `--json` prints schema `repolens.cross-repo.v1`
 - `repolens app` - GitHub App webhook. `--manifest` prints the manifest
 - `repolens version` - Display version
 - `repolens help` - Show usage

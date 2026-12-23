@@ -408,12 +408,64 @@ function applyPackageDependencySignals(allDeps, metadata) {
   if (allDeps["parcel"]) metadata.buildTools.push("Parcel");
 }
 
+function manifestWithoutUrls(content) {
+  return String(content || "").replace(/https?:\/\/\S+/gi, " ");
+}
+
+function manifestDeclaresPackage(content, name) {
+  const text = manifestWithoutUrls(content);
+  const escaped = String(name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // Match a dependency token, not a hostname or prose mention.
+  // `fastapi[standard]>=0.1`, `"fastapi"`, and `fastapi==0.1` count.
+  // `https://github.com/fastapi/sqlmodel` does not.
+  return new RegExp(`(?:^|[\\s"'\\[,=])${escaped}(?:\\[[^\\]]*\\])?(?:\\s*(?:[<>=!~]=?|===)|\\s*[;@]|\\s*["'\\],]|\\s*$)`, "im").test(text);
+}
+
+function tomlHeaderName(line) {
+  const trimmed = String(line || "").trim();
+  if (!trimmed.startsWith("[")) return "";
+  const end = trimmed.indexOf("]");
+  if (end === -1) return "";
+  return trimmed.slice(1, end).trim();
+}
+
+function tomlSection(content, header) {
+  const lines = String(content || "").split(/\r?\n/);
+  let start = -1;
+  for (let i = 0; i < lines.length; i += 1) {
+    if (tomlHeaderName(lines[i]) === header) {
+      start = i + 1;
+      break;
+    }
+  }
+  if (start === -1) return "";
+  const body = [];
+  for (let i = start; i < lines.length; i += 1) {
+    if (tomlHeaderName(lines[i])) break;
+    body.push(lines[i]);
+  }
+  return body.join("\n");
+}
+
+function pyprojectRuntimeManifest(content) {
+  const chunks = [
+    tomlSection(content, "project"),
+    tomlSection(content, "tool.poetry.dependencies"),
+  ].filter(Boolean);
+  return chunks.join("\n");
+}
+
 function applyPythonManifestSignals(content, metadata, { poetry = false } = {}) {
-  if (/django/i.test(content)) metadata.frameworks.push("Django");
-  if (/fastapi/i.test(content)) metadata.frameworks.push("FastAPI");
-  if (/flask/i.test(content)) metadata.frameworks.push("Flask");
-  if (/pytest/i.test(content)) metadata.testFrameworks.push("pytest");
-  if (poetry && /poetry/i.test(content)) metadata.buildTools.push("Poetry");
+  const runtime = poetry ? pyprojectRuntimeManifest(content) : content;
+  if (manifestDeclaresPackage(runtime, "django")) metadata.frameworks.push("Django");
+  if (manifestDeclaresPackage(runtime, "fastapi")) metadata.frameworks.push("FastAPI");
+  if (manifestDeclaresPackage(runtime, "flask")) metadata.frameworks.push("Flask");
+  if (manifestDeclaresPackage(content, "pytest") || /(?:^|[\s"'\[,=])pytest(?:\s*(?:[<>=!~]=?|===)|\s*["'\],]|\s*$)/im.test(manifestWithoutUrls(content))) {
+    metadata.testFrameworks.push("pytest");
+  }
+  if (poetry && (/\[tool\.poetry\]/i.test(content) || manifestDeclaresPackage(content, "poetry"))) {
+    metadata.buildTools.push("Poetry");
+  }
 }
 
 function quotedList(body, key) {
@@ -680,6 +732,20 @@ async function extractRepoMetadata(repoRoot, files = []) {
   for (const tool of metadata.setup.buildTools || []) metadata.buildTools.push(tool);
   for (const framework of metadata.setup.extraTestFrameworks || []) metadata.testFrameworks.push(framework);
 
+  if (files.some((file) => String(file).endsWith("_test.go"))) {
+    metadata.testFrameworks.push("Go test");
+  }
+
+  metadata.layoutDirs = [];
+  for (const dir of ["shell", "plugin", "man", "docs_src"]) {
+    try {
+      const stat = await fs.stat(path.join(repoRoot, dir));
+      if (stat.isDirectory()) metadata.layoutDirs.push(dir);
+    } catch {
+      // Folder is absent.
+    }
+  }
+
   metadata.frameworks = [...new Set(metadata.frameworks)];
   metadata.testFrameworks = [...new Set(metadata.testFrameworks)];
   metadata.buildTools = [...new Set(metadata.buildTools)];
@@ -845,7 +911,8 @@ export async function listMatchedFiles(cfg) {
   });
   const keepDevArtifacts = cfg.scan?.include_dev_artifacts === true;
   return files.filter((file) => (keepDevArtifacts || !isDefaultDevArtifact(file))
-    && isInsideRoot(rootResolved, path.resolve(rootResolved, file)));
+    && isInsideRoot(rootResolved, path.resolve(rootResolved, file)))
+    .sort((a, b) => a.localeCompare(b));
 }
 
 export async function scanRepo(cfg) {

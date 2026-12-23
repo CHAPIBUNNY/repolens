@@ -290,9 +290,23 @@ export async function detectRepoLanguages(repoRoot) {
 
   moduleRoots.sort(compareRoots);
 
+  const languages = detected
+    .filter((profile) => profile.id !== "cpp" || presentIds.has("cpp"))
+    .map((profile) => ({ id: profile.id, label: languageLabel(profile, extCounts) }));
+
   return {
-    languages: detected.map((profile) => ({ id: profile.id, label: profile.label })),
+    languages,
     include,
     moduleRoots,
   };
+}
+
+function languageLabel(profile, extCounts) {
+  if (profile.id !== "javascript") return profile.label;
+  const ts = (extCounts.get(".ts") || 0) + (extCounts.get(".tsx") || 0);
+  const js = (extCounts.get(".js") || 0) + (extCounts.get(".jsx") || 0)
+    + (extCounts.get(".mjs") || 0) + (extCounts.get(".cjs") || 0);
+  if (ts && js) return "TypeScript, JavaScript";
+  if (ts) return "TypeScript";
+  return profile.label;
 }

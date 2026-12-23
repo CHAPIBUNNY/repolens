@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "tolerance": 5,
+  "note": "Pinned commits for the weekly benchmark. Gallery entries in gallery/repos.json name branches, not commits, so this file is the reproducible subset: the named benchmark repositories plus Go, Java, and an unsupported language drawn from the gallery list. Scores compare with eval/baseline.json when that file exists.",
+  "repos": [
+    {
+      "id": "isomorphic-git",
+      "owner": "isomorphic-git",
+      "repo": "isomorphic-git",
+      "sha": "fbfae929f04924164ce336d024856561f1664d3d",
+      "language": "JavaScript",
+      "kind": "library",
+      "honesty": "supported",
+      "minScore": 70,
+      "note": "JavaScript library. Default-branch HEAD pinned on 2026-12-18."
+    },
+    {
+      "id": "attrs",
+      "owner": "python-attrs",
+      "repo": "attrs",
+      "sha": "89350d09c3756e115917cf5c472cdb1313a239fd",
+      "language": "Python",
+      "honesty": "supported",
+      "minScore": 70,
+      "note": "Python library. Kind is not asserted: RepoLens labels a project as a library from package.json or a Go module, not from pyproject.toml."
+    },
+    {
+      "id": "tanstack-query",
+      "owner": "TanStack",
+      "repo": "query",
+      "sha": "fcb864f7d07295ecd65f5798d457a968f91f0c37",
+      "language": "TypeScript",
+      "monorepo": true,
+      "honesty": "supported",
+      "minScore": 70,
+      "note": "TypeScript pnpm workspace. Default-branch HEAD pinned on 2026-12-18."
+    },
+    {
+      "id": "gin",
+      "owner": "gin-gonic",
+      "repo": "gin",
+      "sha": "c46982bef4e631cd6e8af239a581325625c73dcc",
+      "gallerySlug": "gin",
+      "language": "Go",
+      "kind": "library",
+      "honesty": "supported",
+      "minScore": 70,
+      "note": "Go HTTP framework from gallery/repos.json. A module with no program main is a library."
+    },
+    {
+      "id": "gson",
+      "owner": "google",
+      "repo": "gson",
+      "sha": "e44a74aa314719656369f5f6773fe0d358f8a8cd",
+      "gallerySlug": "gson",
+      "language": "Java",
+      "honesty": "supported",
+      "minScore": 70,
+      "note": "Java library from gallery/repos.json. Kind is not asserted: Java projects are not given a library or CLI kind from the build file."
+    },
+    {
+      "id": "rack",
+      "owner": "rack",
+      "repo": "rack",
+      "sha": "9ea4721aa55ca62e02f2083ffa1e3a1a2cea730e",
+      "gallerySlug": "rack",
+      "language": "Ruby",
+      "honesty": "unsupported",
+      "minScore": 70,
+      "note": "Ruby web server interface from gallery/repos.json. Import analysis and code health must say Ruby is not supported yet. mdBook and fmt are not used for this check: each ships JavaScript or Python next to the main language, so coverage is partial."
+    }
+  ]
+}

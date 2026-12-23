@@ -1,6 +1,10 @@
 import { analyzeComplexity, computeCodeHealth } from "../analyzers/complexity-analyzer.js";
 import { coverageLine } from "../analyzers/language-coverage.js";
 import { analyzeDependencyGraph } from "../analyzers/dependency-graph.js";
+import { analyzeJSDoc } from "../analyzers/jsdoc-analyzer.js";
+import { analyzeSecurityPatterns } from "../analyzers/security-patterns.js";
+import { importLooksLikeHttp, projectHasHttpApiEvidence } from "../analyzers/domain-inference.js";
+import { describeOnboardingModule } from "../ai/generate-sections.js";
 import { scanRepo } from "../core/scan.js";
 
 function moduleForFile(file, modules) {
@@ -25,12 +29,25 @@ function moduleForFile(file, modules) {
  * Graph facts for grounded answers. File contents are not included.
  */
 export function buildAskFacts(scan, graph, health) {
+  const projectHttp = projectHasHttpApiEvidence({
+    frameworks: scan?.metadata?.frameworks,
+    api: scan?.api,
+  });
+  const moduleImportsHttp = (mod) => {
+    const key = String(mod.key || "");
+    return (graph?.nodes || []).some((node) => {
+      const file = String(node.file || node.key || "").replace(/\\/g, "/");
+      const inModule = file === key || file.startsWith(`${key}/`) || node.key === key;
+      return inModule && (node.externalImports || []).some((name) => importLooksLikeHttp(name));
+    });
+  };
   const modules = (scan?.modules || []).map((mod) => ({
     key: mod.key,
     fileCount: mod.fileCount || 0,
     flat: Boolean(mod.flat),
     goPackage: Boolean(mod.goPackage),
     goMain: Boolean(mod.goMain),
+    role: describeOnboardingModule(mod.key, { http: projectHttp || moduleImportsHttp(mod) }),
   }));
   const nodes = (graph?.nodes || []).map((node) => ({
     key: node.key,
@@ -83,6 +100,16 @@ export function buildAskFacts(scan, graph, health) {
       key: hub.key,
       importedBy: hub.importedBy,
     })),
+    hubPackages: (graph?.stats?.hubPackages || []).map((pkg) => ({
+      name: pkg.name,
+      dir: pkg.dir,
+      importedBy: pkg.importedBy,
+    })),
+    typeOnlyEdges: (graph?.typeOnlyEdges || []).map((edge) => ({
+      from: edge.from,
+      to: edge.to,
+      reason: edge.reason || "syntax",
+    })),
     orphans: (graph?.orphanFiles || []).map((node) => ({
       key: node.key,
       file: node.file || node.key,
@@ -91,6 +118,7 @@ export function buildAskFacts(scan, graph, health) {
     health: healthRows,
     externalDeps: [...(graph?.externalDeps || [])],
     coverage: graph?.coverage || null,
+    layoutDirs: [...(scan?.metadata?.layoutDirs || [])],
     moduleForFile: (file) => moduleForFile(file, modules),
   };
 }
@@ -102,7 +130,11 @@ export async function loadRepositoryFacts(root, cfg) {
   let health = null;
   try {
     const complexity = await analyzeComplexity(files, root);
-    health = computeCodeHealth(complexity, graph, null, null);
+    let jsdoc = null;
+    let security = null;
+    try { jsdoc = await analyzeJSDoc(files, root); } catch { jsdoc = null; }
+    try { security = await analyzeSecurityPatterns(files, root); } catch { security = null; }
+    health = computeCodeHealth(complexity, graph, jsdoc, security);
   } catch {
     health = null;
   }
@@ -117,6 +149,7 @@ export function factsForModel(facts) {
       fileCount: mod.fileCount,
       goPackage: mod.goPackage,
       goMain: mod.goMain,
+      role: mod.role,
     })),
     edges: (facts.edges || []).slice(0, 250).map((edge) => ({
       from: edge.from,
@@ -131,6 +164,7 @@ export function factsForModel(facts) {
     typeOnlyCycles: facts.softCycles?.typeOnly || 0,
     deferredCycles: facts.softCycles?.deferred || 0,
     hubs: (facts.hubs || []).slice(0, 10),
+    hubPackages: (facts.hubPackages || []).slice(0, 10),
     orphans: (facts.orphans || []).slice(0, 30).map((node) => ({
       file: node.file,
       module: node.module,

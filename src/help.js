@@ -8,6 +8,7 @@ const EXIT_CODES = `Exit codes:
      badge scored 0 source files,
      comment is missing a base or head ref,
      ask is missing a question, or ask scanned 0 files,
+     cross-repo has fewer than two paths, an unsafe path, or 0 files,
      publish --strict is missing publisher credentials,
      app is missing its id, webhook secret, or private key,
      or feedback has no terminal`;
@@ -317,6 +318,42 @@ Examples:
   repolens comment --base origin/main --head HEAD --ai
 `,
 
+  "cross-repo": `
+RepoLens cross-repo: analyze several local repositories together
+
+Usage:
+  repolens cross-repo [--config <path>] [--json] [--out <path>] [<paths>...]
+
+Options:
+  --config <path>       Path to .repolens.yml (auto-discovered if omitted).
+                        Used when no paths are given: reads
+                        cross_repo.repositories.
+  --json                Print schema repolens.cross-repo.v1
+  --out <path>          Write the report to this file instead of stdout
+  --help, -h            Show this help
+
+Scans each local directory and reports relationships that the manifests
+and graphs actually contain: shared package names, declared dependencies
+or local path references between the scanned repositories, overlapping
+external dependencies and tech stacks, and aggregated module, cycle, and
+health metrics with file citations. No model is called. Secrets in the
+report are redacted.
+
+Each path must be an existing directory. Null bytes, control characters,
+and shell metacharacters are rejected. CLI paths may name a sibling
+directory. The MCP tool keeps every path inside the workspace.
+
+Exit 2 when fewer than two repositories are given, a path is unsafe or
+missing, or every scan matches 0 files.
+
+${EXIT_CODES}
+
+Examples:
+  repolens cross-repo ../api ../web
+  repolens cross-repo --json ../api ../web ../shared
+  repolens cross-repo --config .repolens.yml
+`,
+
   ask: `
 RepoLens ask — answer a question from the dependency graph
 
@@ -415,6 +452,7 @@ Commands:
   badge       Print a shields.io code-health badge (JSON, SVG, or markdown)
   comment     Print or post an architecture diff for a pull request
   ask         Answer a question from the dependency graph, with citations
+  cross-repo  Analyze several local repositories together
   app         Self-host the GitHub App webhook (check run and PR comment)
   version     Print the current RepoLens version
   help        Show this help message
@@ -424,13 +462,14 @@ Options:
   --target <path>   Repository path for init, doctor, migrate, demo, uninstall,
                     badge, comment, and ask. Must already exist.
   --format <kind>   badge: json (default), svg, markdown, or all
-  --out <path>      badge: write JSON/SVG to this file instead of stdout
+  --out <path>      badge or cross-repo: write the report to this file
   --url <url>       badge: public URL of the JSON file, embedded in the markdown
   --link <url>      badge: page the badge links to
   --label <text>    badge: shields.io label (default: code health)
   --base <ref>      comment: base commit or ref
   --head <ref>      comment: head commit or ref
   --json            ask: print {question, answer, citations, mode}
+                    cross-repo: print schema repolens.cross-repo.v1
   --deterministic   ask and comment: do not call a model (ask default)
   --ai              ask and comment: use the configured model when AI is enabled
   --port <n>        app: listen port (default 8787)
@@ -475,6 +514,8 @@ Examples:
   repolens comment --base origin/main --head HEAD
   repolens ask "what depends on src/lib.js"
   repolens ask --json "where is parse"
+  repolens cross-repo ../api ../web
+  repolens cross-repo --json ../api ../web
   repolens app --manifest
   repolens app --port 8787
   repolens --version

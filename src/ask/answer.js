@@ -190,6 +190,25 @@ function outgoing(facts, node) {
   return (facts.edges || []).filter((edge) => edge.from === node.key || edge.fromFile === node.file);
 }
 
+function goPackageNodeForFile(facts, node) {
+  const file = String(node?.file || node?.key || "").replace(/\\/g, "/");
+  if (!file.endsWith(".go") || node?.goPackage) return null;
+  const slash = file.lastIndexOf("/");
+  const dir = slash === -1 ? "." : file.slice(0, slash);
+  return (facts.nodes || []).find((entry) => entry.goPackage && (entry.key === dir || entry.file === dir)) || null;
+}
+
+function goFileImportTargets(facts, node) {
+  const file = String(node?.file || node?.key || "").replace(/\\/g, "/");
+  if (!file.endsWith(".go") || node?.goPackage) return [];
+  return [...(node.imports || [])];
+}
+
+function graphNodeForEdges(facts, node) {
+  if (outgoing(facts, node).length || incoming(facts, node).length) return node;
+  return goPackageNodeForFile(facts, node) || node;
+}
+
 function unanswered(question) {
   return {
     question,
@@ -220,6 +239,19 @@ function scannedModuleHits(subject, facts) {
   }
   if (exact.length) return exact;
   return partial.slice(0, 12);
+}
+
+function layoutDirAnswer(question, subject, facts) {
+  const wanted = normToken(cleanSubject(subject));
+  const hit = (facts.layoutDirs || []).find((dir) => normToken(dir) === wanted);
+  if (!hit) return null;
+  return {
+    question,
+    answer: `${hit}/ is a repository folder. It is not an import-graph module, so this is not a claim that the folder is missing.`,
+    citations: [{ file: hit }],
+    mode: "deterministic",
+    unanswered: false,
+  };
 }
 
 function noMatch(question, subject, facts) {
@@ -301,14 +333,19 @@ export function answerDeterministic(question, facts) {
         };
       }
     }
+    if (!nodes.length && intent === "where") {
+      const layout = layoutDirAnswer(asked, subject, facts);
+      if (layout) return layout;
+    }
     if (!nodes.length) return noMatch(asked, subject, facts);
 
     if (intent === "where") {
       const citations = dedupeCitations(nodes.slice(0, 25).map((node) => cite(facts, node.file)));
       const lines = nodes.slice(0, 25).map((node) => {
         const moduleName = facts.moduleForFile ? facts.moduleForFile(node.file) : undefined;
+        const role = (facts.modules || []).find((mod) => mod.key === moduleName)?.role;
         return moduleName
-          ? `${node.file} is in module ${moduleName}.`
+          ? `${node.file} is in module ${moduleName}${role ? ` (${role})` : ""}.`
           : `${node.file} is in the dependency graph.`;
       });
       return {
@@ -323,7 +360,8 @@ export function answerDeterministic(question, facts) {
     if (intent === "dependents") {
       const citations = [];
       const lines = [];
-      for (const node of nodes) {
+      for (const raw of nodes) {
+        const node = graphNodeForEdges(facts, raw);
         const edges = incoming(facts, node);
         const externalUsers = (facts.nodes || []).filter((other) => (other.externalImports || []).includes(subject) || (other.externalImports || []).some((name) => normToken(name) === normToken(subject)));
         if (!edges.length && !externalUsers.length) {
@@ -350,21 +388,30 @@ export function answerDeterministic(question, facts) {
     if (intent === "imports") {
       const citations = [];
       const lines = [];
-      for (const node of nodes) {
-        const edges = outgoing(facts, node);
-        if (!edges.length && !(node.externalImports || []).length) {
-          lines.push(`${node.file} has no imports in the dependency graph.`);
-          citations.push(cite(facts, node.file));
+      for (const raw of nodes) {
+        const edges = outgoing(facts, raw);
+        const labelFile = raw.file || raw.key;
+        const goTargets = edges.length ? [] : goFileImportTargets(facts, raw);
+        if (!edges.length && !goTargets.length && !(raw.externalImports || []).length) {
+          lines.push(`${labelFile} has no imports in the dependency graph.`);
+          citations.push(cite(facts, labelFile));
           continue;
         }
         for (const edge of edges.slice(0, 20)) {
           const label = edgeLabel(edge);
-          lines.push(`${edge.fromFile} imports ${edge.toFile} (${label}).`);
-          citations.push(cite(facts, edge.fromFile, label));
+          lines.push(`${labelFile} imports ${edge.toFile} (${label}).`);
+          citations.push(cite(facts, labelFile, label));
         }
-        for (const name of (node.externalImports || []).slice(0, 15)) {
-          lines.push(`${node.file} imports the external package ${name}.`);
-          citations.push(cite(facts, node.file));
+        for (const target of goTargets.slice(0, 20)) {
+          const pkg = (facts.nodes || []).find((entry) => entry.goPackage && (entry.key === target || entry.file === target));
+          const toFile = pkg?.goImportPath || pkg?.file || target;
+          const label = `${raw.key || labelFile} -> ${target}`;
+          lines.push(`${labelFile} imports ${toFile} (${label}).`);
+          citations.push(cite(facts, labelFile, label));
+        }
+        for (const name of (raw.externalImports || []).slice(0, 15)) {
+          lines.push(`${labelFile} imports the external package ${name}.`);
+          citations.push(cite(facts, labelFile));
         }
       }
       return {
@@ -386,7 +433,12 @@ export function answerDeterministic(question, facts) {
           const sample = edges[0] ? ` including ${edges[0].fromFile} (${edgeLabel(edges[0])})` : "";
           lines.push(`${node.file} is a hub: ${hub.importedBy} files import it${sample}.`);
         } else {
-          lines.push(`${node.file} is not a hub in this graph. ${edges.length} listed import${edges.length === 1 ? "" : "s"} point at it.`);
+          const soft = (facts.typeOnlyEdges || []).filter((edge) => edge.to === node.key || edge.to === node.file);
+          if (soft.length) {
+            lines.push(`${node.file} is not a runtime hub. ${soft.length} type-only import${soft.length === 1 ? "" : "s"} point at it (comments, JSDoc, or types only), so it is not an architecture hub.`);
+          } else {
+            lines.push(`${node.file} is not a hub in this graph. ${edges.length} listed import${edges.length === 1 ? "" : "s"} point at it.`);
+          }
         }
         if (!edges.length) citations.push(cite(facts, node.file));
         for (const edge of edges) citations.push(cite(facts, edge.fromFile, edgeLabel(edge)));
@@ -568,9 +620,17 @@ function cycleAnswer(question, cycles, facts, subject) {
       citations.push(cite(facts, edge?.fromFile || label.split(" -> ")[0], label));
     }
   }
+  const extra = [];
+  const typeOnly = facts?.softCycles?.typeOnly || 0;
+  const deferred = facts?.softCycles?.deferred || 0;
+  if (typeOnly) extra.push(`${typeOnly} type-only cycle(s), not runtime`);
+  if (deferred) extra.push(`${deferred} deferred cycle(s), not load-time`);
+  const softNote = extra.length
+    ? ` The graph also has ${extra.join(" and ")}. Those are not counted as circular dependencies.`
+    : "";
   return {
     question,
-    answer: `${lines.join(" ")}${limitNote(shown.length, list.length)}`,
+    answer: `${lines.join(" ")}${limitNote(shown.length, list.length)}${softNote}`,
     citations: dedupeCitations(citations).slice(0, 40),
     mode: "deterministic",
     unanswered: false,
@@ -662,6 +722,7 @@ export async function answerWithModel(question, facts, generate = generateText, 
   const system = [
     "You answer questions about a repository using only the graph facts in the user message.",
     "You never see source code. Do not invent files, modules, edges, cycles, hubs, or health scores.",
+    "If a module has a role, use that role. Do not call a module HTTP route handlers or API route handlers unless its role says so.",
     "If the facts do not contain the answer, set answer to exactly: This question cannot be answered from the dependency graph.",
     "Every factual sentence must include a file path or an edge string copied from the facts.",
     "citations is an array of objects with file (required), and module and edge when you use them.",

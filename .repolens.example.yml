@@ -39,6 +39,12 @@ ai:
 #   retries: 2
 #   events: [publish, drift, cycles]
 
+# Cross-repository analysis (optional). Used by `repolens cross-repo` when no paths are passed.
+# cross_repo:
+#   repositories:
+#     - ../api
+#     - ../web
+
 # Documentation output configuration
 documentation:
   output_dir: ".repolens" # Where to write markdown files
