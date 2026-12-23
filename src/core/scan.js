@@ -418,15 +418,22 @@ function manifestDeclaresPackage(content, name) {
   // Match a dependency token, not a hostname or prose mention.
   // `fastapi[standard]>=0.1`, `"fastapi"`, and `fastapi==0.1` count.
   // `https://github.com/fastapi/sqlmodel` does not.
-  return new RegExp(`(?:^|[\\s"'\\[,=])${escaped}(?:\\[[^\\]]*\\])?(?:\\s*(?:[<>=!~]=?|===)|\\s*["'\\],]|\\s*$)`, "im").test(text);
+  return new RegExp(`(?:^|[\\s"'\\[,=])${escaped}(?:\\[[^\\]]*\\])?(?:\\s*(?:[<>=!~]=?|===)|\\s*[;@]|\\s*["'\\],]|\\s*$)`, "im").test(text);
+}
+
+function tomlHeaderName(line) {
+  const trimmed = String(line || "").trim();
+  if (!trimmed.startsWith("[")) return "";
+  const end = trimmed.indexOf("]");
+  if (end === -1) return "";
+  return trimmed.slice(1, end).trim();
 }
 
 function tomlSection(content, header) {
   const lines = String(content || "").split(/\r?\n/);
-  const wanted = `[${header}]`;
   let start = -1;
   for (let i = 0; i < lines.length; i += 1) {
-    if (lines[i].trim() === wanted) {
+    if (tomlHeaderName(lines[i]) === header) {
       start = i + 1;
       break;
     }
@@ -434,7 +441,7 @@ function tomlSection(content, header) {
   if (start === -1) return "";
   const body = [];
   for (let i = start; i < lines.length; i += 1) {
-    if (lines[i].startsWith("[")) break;
+    if (tomlHeaderName(lines[i])) break;
     body.push(lines[i]);
   }
   return body.join("\n");
@@ -443,7 +450,6 @@ function tomlSection(content, header) {
 function pyprojectRuntimeManifest(content) {
   const chunks = [
     tomlSection(content, "project"),
-    tomlSection(content, "project.optional-dependencies"),
     tomlSection(content, "tool.poetry.dependencies"),
   ].filter(Boolean);
   return chunks.join("\n");

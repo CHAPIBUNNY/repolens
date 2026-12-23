@@ -89,10 +89,31 @@ describe("2026-12-23 gap test regressions", () => {
     expect(scan.metadata.frameworks).toContain("FastAPI");
   });
 
-  it("answers Go file imports from the package node", () => {
+  it("reads FastAPI from environment markers, direct references, and commented TOML headers", async () => {
+    const root = await tempRepo();
+    await write(root, "pyproject.toml", [
+      "[project] # package metadata",
+      'dependencies = ["fastapi; python_version >= \'3.10\'"]',
+      "[project.optional-dependencies]",
+      'tests = ["flask"]',
+      "",
+    ].join("\n"));
+    await write(root, "app/main.py", "def main():\n    return 1\n");
+    const scan = await scanRepo(scanConfig(root, ["**/*.py"]));
+    expect(scan.metadata.frameworks).toContain("FastAPI");
+    expect(scan.metadata.frameworks).not.toContain("Flask");
+
+    const reqRoot = await tempRepo();
+    await write(reqRoot, "requirements.txt", "fastapi @ https://example.com/fastapi.whl\n");
+    await write(reqRoot, "app.py", "x = 1\n");
+    const reqScan = await scanRepo(scanConfig(reqRoot, ["**/*.py"]));
+    expect(reqScan.metadata.frameworks).toContain("FastAPI");
+  });
+
+  it("answers Go file imports from the file node's own import list", () => {
     const result = answerDeterministic("what does main.go import", {
       nodes: [
-        { key: "main.go", file: "main.go", imports: [], importedBy: [], externalImports: [] },
+        { key: "main.go", file: "main.go", imports: ["src", "src/protector"], importedBy: [], externalImports: [] },
         {
           key: ".",
           file: ".",
@@ -114,8 +135,31 @@ describe("2026-12-23 gap test regressions", () => {
       hubs: [],
     });
     expect(result.answer).not.toMatch(/no imports/);
-    expect(result.answer).toMatch(/main\.go imports src/);
+    expect(result.answer).toMatch(/main\.go imports github\.com\/junegunn\/fzf\/src/);
     expect(result.answer).toMatch(/src\/protector/);
+
+    const externalOnly = answerDeterministic("what does src/proxy.go import", {
+      nodes: [
+        { key: "src/proxy.go", file: "src/proxy.go", imports: [], importedBy: [], externalImports: ["github.com/gdamore/tcell/v2"] },
+        { key: "src/core.go", file: "src/core.go", imports: ["src/util"], importedBy: [], externalImports: [] },
+        {
+          key: "src",
+          file: "src",
+          goPackage: true,
+          goImportPath: "github.com/junegunn/fzf/src",
+          imports: ["src/util"],
+          importedBy: ["."],
+          externalImports: [],
+        },
+      ],
+      edges: [{ from: "src", to: "src/util", fromFile: "src", toFile: "src/util" }],
+      modules: [{ key: "src", fileCount: 2 }],
+      cycles: [],
+      hubs: [],
+    });
+    expect(externalOnly.answer).toMatch(/github.com\/gdamore\/tcell\/v2/);
+    expect(externalOnly.answer).not.toMatch(/src\/util/);
+    expect(externalOnly.answer).not.toMatch(/no imports/);
   });
 
   it("skips a top-level tutorial tree in the badge walk and keeps docs_src/tutorial", async () => {
@@ -130,6 +174,10 @@ describe("2026-12-23 gap test regressions", () => {
     expect(isDefaultDevArtifact("tutorial/skip.py")).toBe(true);
     expect(isDefaultDevArtifact("docs_src/tutorial/keep.py")).toBe(false);
     expect(isDevArtifactPath("docs_src/tutorial/keep.py")).toBe(false);
+
+    await write(root, "src/main/java/org/acme/tutorial/App.java", "package org.acme.tutorial;\nclass App {}\n");
+    const javaWalk = await listScoreFiles(root);
+    expect(javaWalk.files).toContain("src/main/java/org/acme/tutorial/App.java");
   });
 
   it("does not describe changelog-authors as authentication", () => {
@@ -153,6 +201,12 @@ describe("2026-12-23 gap test regressions", () => {
     const cmake = await detectRepoLanguages(cmakeRoot);
     expect(cmake.languages.map((lang) => lang.id)).toEqual(["swift"]);
     expect(cmake.languages.map((lang) => lang.label)).not.toContain("C");
+
+    const mavenRoot = await tempRepo();
+    await write(mavenRoot, "pom.xml", "<project></project>\n");
+    await write(mavenRoot, "src/main/java/com/acme/App.java", "package com.acme;\nclass App {}\n");
+    const maven = await detectRepoLanguages(mavenRoot);
+    expect(maven.languages.map((lang) => lang.id)).toContain("java");
   });
 
   it("mentions type-only cycles even when runtime cycles exist", () => {

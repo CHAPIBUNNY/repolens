@@ -6,6 +6,7 @@ import { ANALYZED_LANGUAGES_OR_TEXT, ANALYZED_LANGUAGES_TEXT, badgeCoverageOk, c
 import { analyzeJSDoc } from "./analyzers/jsdoc-analyzer.js";
 import { analyzeSecurityPatterns } from "./analyzers/security-patterns.js";
 import { GALLERY_URL, REPO_URL } from "./delivery/comment-constants.js";
+import { jvmPackageStart } from "./utils/path-roles.js";
 
 const SOURCE_EXT = new Set([".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".py", ".pyw", ".go", ".java", ".cs"]);
 const OTHER_SOURCE_EXT = new Set([
@@ -155,6 +156,11 @@ export async function listScoreFiles(root, { maxFiles = 2500, maxSourceFiles = M
           const relDir = path.relative(root, full).replace(/\\/g, "/");
           const underDocsSrc = relDir === "docs_src" || relDir.startsWith("docs_src/") || relDir.includes("/docs_src/");
           const tutorialDir = entry.name === "tutorial" || entry.name === "tutorials";
+          const inJvmPackage = jvmPackageStart(relDir.split("/")) !== -1;
+          if (inJvmPackage) {
+            stack.push(full);
+            continue;
+          }
           if (!(tutorialDir && underDocsSrc)) continue;
         }
         stack.push(full);

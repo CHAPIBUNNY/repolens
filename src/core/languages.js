@@ -291,7 +291,7 @@ export async function detectRepoLanguages(repoRoot) {
   moduleRoots.sort(compareRoots);
 
   const languages = detected
-    .filter((profile) => presentIds.has(profile.id))
+    .filter((profile) => profile.id !== "cpp" || presentIds.has("cpp"))
     .map((profile) => ({ id: profile.id, label: languageLabel(profile, extCounts) }));
 
   return {

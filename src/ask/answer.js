@@ -198,6 +198,12 @@ function goPackageNodeForFile(facts, node) {
   return (facts.nodes || []).find((entry) => entry.goPackage && (entry.key === dir || entry.file === dir)) || null;
 }
 
+function goFileImportTargets(facts, node) {
+  const file = String(node?.file || node?.key || "").replace(/\\/g, "/");
+  if (!file.endsWith(".go") || node?.goPackage) return [];
+  return [...(node.imports || [])];
+}
+
 function graphNodeForEdges(facts, node) {
   if (outgoing(facts, node).length || incoming(facts, node).length) return node;
   return goPackageNodeForFile(facts, node) || node;
@@ -383,22 +389,29 @@ export function answerDeterministic(question, facts) {
       const citations = [];
       const lines = [];
       for (const raw of nodes) {
-        const node = graphNodeForEdges(facts, raw);
-        const edges = outgoing(facts, node);
-        const labelFile = raw.file || node.file;
-        if (!edges.length && !(node.externalImports || []).length) {
+        const edges = outgoing(facts, raw);
+        const labelFile = raw.file || raw.key;
+        const goTargets = edges.length ? [] : goFileImportTargets(facts, raw);
+        if (!edges.length && !goTargets.length && !(raw.externalImports || []).length) {
           lines.push(`${labelFile} has no imports in the dependency graph.`);
-          citations.push(cite(facts, raw.file || node.file));
+          citations.push(cite(facts, labelFile));
           continue;
         }
         for (const edge of edges.slice(0, 20)) {
           const label = edgeLabel(edge);
           lines.push(`${labelFile} imports ${edge.toFile} (${label}).`);
-          citations.push(cite(facts, raw.file || edge.fromFile, label));
+          citations.push(cite(facts, labelFile, label));
         }
-        for (const name of (node.externalImports || []).slice(0, 15)) {
+        for (const target of goTargets.slice(0, 20)) {
+          const pkg = (facts.nodes || []).find((entry) => entry.goPackage && (entry.key === target || entry.file === target));
+          const toFile = pkg?.goImportPath || pkg?.file || target;
+          const label = `${raw.key || labelFile} -> ${target}`;
+          lines.push(`${labelFile} imports ${toFile} (${label}).`);
+          citations.push(cite(facts, labelFile, label));
+        }
+        for (const name of (raw.externalImports || []).slice(0, 15)) {
           lines.push(`${labelFile} imports the external package ${name}.`);
-          citations.push(cite(facts, raw.file || node.file));
+          citations.push(cite(facts, labelFile));
         }
       }
       return {
