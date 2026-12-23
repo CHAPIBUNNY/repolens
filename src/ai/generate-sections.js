@@ -1249,7 +1249,7 @@ ${context.repoRoots.map(root => {
     // No src/lib/app folder: point at the largest product modules this scan found,
     // not at a generic `src/` that may not exist.
     const productModules = (context.topModules || [])
-      .filter((mod) => mod.type !== "test" && !mod.docsSite && !isNonProductPath(mod.key) && !/\/src\/(test|it|jmh)\//.test(`${mod.key}/`))
+      .filter((mod) => mod.type !== "test" && !mod.docsSite && !isNonProductPath(mod.key) && !/^docs_src(\/|$)/.test(mod.key || "") && !/\/src\/(test|it|jmh)\//.test(`${mod.key}/`))
       .slice(0, 3);
     if (productModules.length > 0) {
       output += `Start with the largest source modules:\n\n`;
@@ -1541,7 +1541,9 @@ function describeRoot(root) {
   const lastSeg = lower.split("/").pop();
   if (/^src$|^lib$/.test(lower)) return "Application source code";
   if (/^test|^__test|^spec/.test(lastSeg)) return "Test suites";
-  if (/^docs?$|^documentation$|^docs?[-_]/.test(lastSeg)) return "Documentation";
+  if (/^docs?$|^documentation$|^docs?[-_]|^docs_src$/.test(lastSeg)) return "Documentation";
+  if (/^shell$/.test(lastSeg)) return "Shell integration scripts";
+  if (/^man$/.test(lastSeg)) return "Manual pages";
   if (/^bin$|^scripts?$/.test(lastSeg)) return "CLI entry points and scripts";
   if (/^config/.test(lastSeg)) return "Configuration files";
   if (/^public$|^static$|^assets$/.test(lastSeg)) return "Static assets";
@@ -1569,7 +1571,7 @@ function describeRoot(root) {
 const GENERIC_CONTAINER_SEGMENTS = new Set(["src", "lib", "libs", "source", "sources", "app", "packages", "pkg", "internal"]);
 
 const MODULE_DESCRIPTION_RULES = [
-  [/auth/, "Authentication and authorization logic"],
+  [/\bauth\b/, "Authentication and authorization logic"],
   [/route|endpoint/, "API layer and route handlers"],
   [/component|widget|^ui$/, "User interface components"],
   [/hook/, "Custom hooks and shared state logic"],
@@ -1871,7 +1873,7 @@ function getLayerInsight(name, fileCount, moduleCount) {
   if (/util|helper|common|shared/i.test(lower)) return "Shared infrastructure — high reuse";
   if (/test/i.test(lower)) return "Quality assurance — critical for refactoring";
   if (/api|endpoint|route/i.test(lower)) return "External interface — versioning important";
-  if (/auth/i.test(lower)) return "Security-critical — extra review needed";
+  if (/\bauth\b/i.test(lower)) return "Security-critical. Extra review needed";
   return "Standard domain";
 }
 

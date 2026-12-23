@@ -190,6 +190,19 @@ function outgoing(facts, node) {
   return (facts.edges || []).filter((edge) => edge.from === node.key || edge.fromFile === node.file);
 }
 
+function goPackageNodeForFile(facts, node) {
+  const file = String(node?.file || node?.key || "").replace(/\\/g, "/");
+  if (!file.endsWith(".go") || node?.goPackage) return null;
+  const slash = file.lastIndexOf("/");
+  const dir = slash === -1 ? "." : file.slice(0, slash);
+  return (facts.nodes || []).find((entry) => entry.goPackage && (entry.key === dir || entry.file === dir)) || null;
+}
+
+function graphNodeForEdges(facts, node) {
+  if (outgoing(facts, node).length || incoming(facts, node).length) return node;
+  return goPackageNodeForFile(facts, node) || node;
+}
+
 function unanswered(question) {
   return {
     question,
@@ -220,6 +233,19 @@ function scannedModuleHits(subject, facts) {
   }
   if (exact.length) return exact;
   return partial.slice(0, 12);
+}
+
+function layoutDirAnswer(question, subject, facts) {
+  const wanted = normToken(cleanSubject(subject));
+  const hit = (facts.layoutDirs || []).find((dir) => normToken(dir) === wanted);
+  if (!hit) return null;
+  return {
+    question,
+    answer: `${hit}/ is a repository folder. It is not an import-graph module, so this is not a claim that the folder is missing.`,
+    citations: [{ file: hit }],
+    mode: "deterministic",
+    unanswered: false,
+  };
 }
 
 function noMatch(question, subject, facts) {
@@ -301,6 +327,10 @@ export function answerDeterministic(question, facts) {
         };
       }
     }
+    if (!nodes.length && intent === "where") {
+      const layout = layoutDirAnswer(asked, subject, facts);
+      if (layout) return layout;
+    }
     if (!nodes.length) return noMatch(asked, subject, facts);
 
     if (intent === "where") {
@@ -324,7 +354,8 @@ export function answerDeterministic(question, facts) {
     if (intent === "dependents") {
       const citations = [];
       const lines = [];
-      for (const node of nodes) {
+      for (const raw of nodes) {
+        const node = graphNodeForEdges(facts, raw);
         const edges = incoming(facts, node);
         const externalUsers = (facts.nodes || []).filter((other) => (other.externalImports || []).includes(subject) || (other.externalImports || []).some((name) => normToken(name) === normToken(subject)));
         if (!edges.length && !externalUsers.length) {
@@ -351,21 +382,23 @@ export function answerDeterministic(question, facts) {
     if (intent === "imports") {
       const citations = [];
       const lines = [];
-      for (const node of nodes) {
+      for (const raw of nodes) {
+        const node = graphNodeForEdges(facts, raw);
         const edges = outgoing(facts, node);
+        const labelFile = raw.file || node.file;
         if (!edges.length && !(node.externalImports || []).length) {
-          lines.push(`${node.file} has no imports in the dependency graph.`);
-          citations.push(cite(facts, node.file));
+          lines.push(`${labelFile} has no imports in the dependency graph.`);
+          citations.push(cite(facts, raw.file || node.file));
           continue;
         }
         for (const edge of edges.slice(0, 20)) {
           const label = edgeLabel(edge);
-          lines.push(`${edge.fromFile} imports ${edge.toFile} (${label}).`);
-          citations.push(cite(facts, edge.fromFile, label));
+          lines.push(`${labelFile} imports ${edge.toFile} (${label}).`);
+          citations.push(cite(facts, raw.file || edge.fromFile, label));
         }
         for (const name of (node.externalImports || []).slice(0, 15)) {
-          lines.push(`${node.file} imports the external package ${name}.`);
-          citations.push(cite(facts, node.file));
+          lines.push(`${labelFile} imports the external package ${name}.`);
+          citations.push(cite(facts, raw.file || node.file));
         }
       }
       return {
@@ -574,9 +607,17 @@ function cycleAnswer(question, cycles, facts, subject) {
       citations.push(cite(facts, edge?.fromFile || label.split(" -> ")[0], label));
     }
   }
+  const extra = [];
+  const typeOnly = facts?.softCycles?.typeOnly || 0;
+  const deferred = facts?.softCycles?.deferred || 0;
+  if (typeOnly) extra.push(`${typeOnly} type-only cycle(s), not runtime`);
+  if (deferred) extra.push(`${deferred} deferred cycle(s), not load-time`);
+  const softNote = extra.length
+    ? ` The graph also has ${extra.join(" and ")}. Those are not counted as circular dependencies.`
+    : "";
   return {
     question,
-    answer: `${lines.join(" ")}${limitNote(shown.length, list.length)}`,
+    answer: `${lines.join(" ")}${limitNote(shown.length, list.length)}${softNote}`,
     citations: dedupeCitations(citations).slice(0, 40),
     mode: "deterministic",
     unanswered: false,

@@ -1,6 +1,8 @@
 import { analyzeComplexity, computeCodeHealth } from "../analyzers/complexity-analyzer.js";
 import { coverageLine } from "../analyzers/language-coverage.js";
 import { analyzeDependencyGraph } from "../analyzers/dependency-graph.js";
+import { analyzeJSDoc } from "../analyzers/jsdoc-analyzer.js";
+import { analyzeSecurityPatterns } from "../analyzers/security-patterns.js";
 import { importLooksLikeHttp, projectHasHttpApiEvidence } from "../analyzers/domain-inference.js";
 import { describeOnboardingModule } from "../ai/generate-sections.js";
 import { scanRepo } from "../core/scan.js";
@@ -116,6 +118,7 @@ export function buildAskFacts(scan, graph, health) {
     health: healthRows,
     externalDeps: [...(graph?.externalDeps || [])],
     coverage: graph?.coverage || null,
+    layoutDirs: [...(scan?.metadata?.layoutDirs || [])],
     moduleForFile: (file) => moduleForFile(file, modules),
   };
 }
@@ -127,7 +130,11 @@ export async function loadRepositoryFacts(root, cfg) {
   let health = null;
   try {
     const complexity = await analyzeComplexity(files, root);
-    health = computeCodeHealth(complexity, graph, null, null);
+    let jsdoc = null;
+    let security = null;
+    try { jsdoc = await analyzeJSDoc(files, root); } catch { jsdoc = null; }
+    try { security = await analyzeSecurityPatterns(files, root); } catch { security = null; }
+    health = computeCodeHealth(complexity, graph, jsdoc, security);
   } catch {
     health = null;
   }

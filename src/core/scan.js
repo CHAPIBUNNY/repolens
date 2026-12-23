@@ -408,12 +408,50 @@ function applyPackageDependencySignals(allDeps, metadata) {
   if (allDeps["parcel"]) metadata.buildTools.push("Parcel");
 }
 
+function manifestWithoutUrls(content) {
+  return String(content || "").replace(/https?:\/\/\S+/gi, " ");
+}
+
+function manifestDeclaresPackage(content, name) {
+  const text = manifestWithoutUrls(content);
+  const escaped = String(name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // Match a dependency token, not a hostname or prose mention.
+  // `fastapi[standard]>=0.1`, `"fastapi"`, and `fastapi==0.1` count.
+  // `https://github.com/fastapi/sqlmodel` does not.
+  return new RegExp(`(?:^|[\\s"'\\[,=])${escaped}(?:\\[[^\\]]*\\])?(?:\\s*(?:[<>=!~]=?|===)|\\s*["'\\],]|\\s*$)`, "im").test(text);
+}
+
+function tomlSection(content, header) {
+  const text = String(content || "");
+  const start = text.search(new RegExp(`^\\[${header.replace(/\./g, "\\.")}\\]\\s*$`, "m"));
+  if (start === -1) return "";
+  const from = text.indexOf("\n", start);
+  if (from === -1) return "";
+  const rest = text.slice(from + 1);
+  const next = rest.search(/^\[/m);
+  return next === -1 ? rest : rest.slice(0, next);
+}
+
+function pyprojectRuntimeManifest(content) {
+  const chunks = [
+    tomlSection(content, "project"),
+    tomlSection(content, "project.optional-dependencies"),
+    tomlSection(content, "tool.poetry.dependencies"),
+  ].filter(Boolean);
+  return chunks.join("\n");
+}
+
 function applyPythonManifestSignals(content, metadata, { poetry = false } = {}) {
-  if (/django/i.test(content)) metadata.frameworks.push("Django");
-  if (/fastapi/i.test(content)) metadata.frameworks.push("FastAPI");
-  if (/flask/i.test(content)) metadata.frameworks.push("Flask");
-  if (/pytest/i.test(content)) metadata.testFrameworks.push("pytest");
-  if (poetry && /poetry/i.test(content)) metadata.buildTools.push("Poetry");
+  const runtime = poetry ? pyprojectRuntimeManifest(content) : content;
+  if (manifestDeclaresPackage(runtime, "django")) metadata.frameworks.push("Django");
+  if (manifestDeclaresPackage(runtime, "fastapi")) metadata.frameworks.push("FastAPI");
+  if (manifestDeclaresPackage(runtime, "flask")) metadata.frameworks.push("Flask");
+  if (manifestDeclaresPackage(content, "pytest") || /(?:^|[\s"'\[,=])pytest(?:\s*(?:[<>=!~]=?|===)|\s*["'\],]|\s*$)/im.test(manifestWithoutUrls(content))) {
+    metadata.testFrameworks.push("pytest");
+  }
+  if (poetry && (/\[tool\.poetry\]/i.test(content) || manifestDeclaresPackage(content, "poetry"))) {
+    metadata.buildTools.push("Poetry");
+  }
 }
 
 function quotedList(body, key) {
@@ -679,6 +717,20 @@ async function extractRepoMetadata(repoRoot, files = []) {
   metadata.setup = detectSetupCommands(repoRoot, metadata);
   for (const tool of metadata.setup.buildTools || []) metadata.buildTools.push(tool);
   for (const framework of metadata.setup.extraTestFrameworks || []) metadata.testFrameworks.push(framework);
+
+  if (files.some((file) => String(file).endsWith("_test.go"))) {
+    metadata.testFrameworks.push("Go test");
+  }
+
+  metadata.layoutDirs = [];
+  for (const dir of ["shell", "plugin", "man", "docs_src"]) {
+    try {
+      const stat = await fs.stat(path.join(repoRoot, dir));
+      if (stat.isDirectory()) metadata.layoutDirs.push(dir);
+    } catch {
+      // Folder is absent.
+    }
+  }
 
   metadata.frameworks = [...new Set(metadata.frameworks)];
   metadata.testFrameworks = [...new Set(metadata.testFrameworks)];

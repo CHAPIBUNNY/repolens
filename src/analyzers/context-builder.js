@@ -165,9 +165,12 @@ export function isLibraryProject(context) {
  * `api/` when module_roots lists only `ui`). Configured order first, then the added
  * folders, largest first.
  */
-export function repositoryRoots(moduleRoots = [], modules = []) {
+export function repositoryRoots(moduleRoots = [], modules = [], layoutDirs = []) {
   const roots = (moduleRoots || []).map((root) => String(root).replace(/\\/g, "/")).map(trimTrailingSlashes).filter(Boolean);
-  if (!Array.isArray(modules) || modules.length === 0) return roots;
+  const extras = (layoutDirs || []).map((dir) => String(dir).replace(/\\/g, "/")).map(trimTrailingSlashes).filter(Boolean);
+  if (!Array.isArray(modules) || modules.length === 0) {
+    return [...roots, ...extras.filter((dir) => !roots.includes(dir))];
+  }
   const covers = (root, key) => root === "." || key === root || key.startsWith(`${root}/`);
   const extra = new Map();
   for (const mod of modules) {
@@ -181,7 +184,7 @@ export function repositoryRoots(moduleRoots = [], modules = []) {
   const added = [...extra.entries()]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .map(([top]) => top);
-  return [...roots, ...added.filter((top) => !roots.includes(top))];
+  return [...roots, ...added.filter((top) => !roots.includes(top)), ...extras.filter((dir) => !roots.includes(dir) && !added.includes(dir))];
 }
 
 export function buildAIContext(scanResult, config, depGraph = null) {
@@ -285,7 +288,7 @@ export function buildAIContext(scanResult, config, depGraph = null) {
 
     findings: inferFindings(depGraph),
     
-    repoRoots: repositoryRoots(config.module_roots || [], modules),
+    repoRoots: repositoryRoots(config.module_roots || [], modules, metadata?.layoutDirs || []),
 
     // Monorepo workspace metadata (if detected)
     monorepo: scanResult.monorepo?.isMonorepo ? {
@@ -388,6 +391,7 @@ function directoryPath(modulePath) {
 function onboardingRank(mod) {
   if (mod?.docsSite) return 2;
   if (mod?.fixture || isTestPath(mod?.key || "")) return 2;
+  if (/^docs_src(\/|$)/.test(mod?.key || "")) return 1;
   return 0;
 }
 
