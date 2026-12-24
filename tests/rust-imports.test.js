@@ -73,6 +73,24 @@ describe("Rust import graph", () => {
     expect(importsOf(graph, "src/bin/tool.rs")).toEqual(["src/net/client.rs"]);
   });
 
+  it("finds workspace member manifests on disk when the scan list leaves out .toml files", async () => {
+    const ws = await writeRepo({
+      "Cargo.toml": '[workspace]\nmembers = ["crates/core", "crates/app"]\n',
+      "crates/core/Cargo.toml": '[package]\nname = "core-lib"\nversion = "0.1.0"\n',
+      "crates/core/src/lib.rs": "pub mod util;\n",
+      "crates/core/src/util.rs": "pub fn value() -> u8 { 1 }\n",
+      "crates/app/Cargo.toml": '[package]\nname = "app"\nversion = "0.1.0"\n',
+      "crates/app/src/main.rs": "use core_lib::util::value;\nfn main() { value(); }\n",
+    });
+    try {
+      // Default scan globs: no .toml in the list, as RepoLens does for a normal scan.
+      const graph = await analyzeDependencyGraph(["crates/core/src/lib.rs", "crates/core/src/util.rs", "crates/app/src/main.rs"], ws);
+      expect(importsOf(graph, "crates/app/src/main.rs")).toEqual(["crates/core/src/util.rs"]);
+    } finally {
+      await fs.rm(ws, { recursive: true, force: true });
+    }
+  });
+
   it("does not add edges for external crates, std, or commented-out uses", async () => {
     const graph = await analyzeDependencyGraph(["src/lib.rs", "src/net/client.rs", "src/config.rs", "tests/smoke.rs"], root);
     expect(importsOf(graph, "src/net/client.rs")).toEqual(["src/config.rs"]);

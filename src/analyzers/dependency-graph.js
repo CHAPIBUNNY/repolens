@@ -343,11 +343,36 @@ function resolveRustPath(startDir, segs, fileSet) {
 
 // Workspace member crates: package name (with - as _) → directory of its src/.
 // A `use other_crate::...` naming one of these is an internal edge.
+// Default scan globs leave .toml out of `files`, so manifests are also found on disk.
+const CARGO_SKIP_DIRS = new Set(["node_modules", "target", "vendor"]);
+async function findCargoManifests(repoRoot, dir = "") {
+  const found = [];
+  let entries = [];
+  try {
+    entries = await fs.readdir(path.join(repoRoot, dir), { withFileTypes: true });
+  } catch {
+    return found;
+  }
+  for (const entry of entries) {
+    if (entry.name.startsWith(".") || CARGO_SKIP_DIRS.has(entry.name)) continue;
+    const rel = dir ? `${dir}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) {
+      found.push(...await findCargoManifests(repoRoot, rel));
+    } else if (entry.name === "Cargo.toml") {
+      found.push(rel);
+    }
+  }
+  return found;
+}
+
 async function loadRustWorkspaceCrates(files, repoRoot) {
   const crates = new Map();
-  for (const file of files) {
-    const posix = String(file).replace(/\\/g, "/");
-    if (path.posix.basename(posix) !== "Cargo.toml") continue;
+  const manifests = new Set(
+    [...files].map((file) => String(file).replace(/\\/g, "/")).filter((posix) => path.posix.basename(posix) === "Cargo.toml"),
+  );
+  for (const posix of await findCargoManifests(repoRoot)) manifests.add(posix);
+  for (const posix of manifests) {
+    const file = posix;
     const text = await readFileSafe(path.join(repoRoot, file));
     const match = /^\[package\][^[]*?^\s*name\s*=\s*"([^"]+)"/m.exec(text);
     if (!match) continue;
