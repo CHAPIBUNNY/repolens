@@ -13,7 +13,10 @@ npm link  # Makes 'repolens' command available globally
 
 ```bash
 npm test
+npm run test:coverage
 ```
+
+`npm run test:coverage` writes a report under `coverage/` and fails when lines, statements, or functions drop below 90%, or when branches drop below 87%.
 
 **Test Suite:**
 - Config discovery and validation

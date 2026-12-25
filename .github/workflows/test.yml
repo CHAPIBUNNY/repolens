@@ -34,7 +34,7 @@ jobs:
       # start on Node 20. The library supports engines >= 18.
       - name: Run tests
         if: matrix.node != 18
-        run: npm test
+        run: npm run test:coverage
 
       - name: Run Node 18 runtime checks
         if: matrix.node == 18

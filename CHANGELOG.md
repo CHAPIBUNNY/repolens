@@ -4,6 +4,10 @@ All notable changes to RepoLens will be documented in this file.
 
 ## Unreleased
 
+### Testing
+
+- Vitest coverage now measures `src/**/*.js` with `@vitest/coverage-v8`. `npm run test:coverage` fails when lines, statements, or functions fall below 90%, or when branches fall below 87%. Branch coverage stays under 90% because the remaining branches are defensive fallback and error-path sides. CI runs the coverage command on Node 20 and 22. Node 18 still runs `node --test scripts/node18-runtime.js`.
+
 ### Fixes
 
 - Python framework detection reads declared runtime dependencies. A GitHub URL or a test-only `fastapi` extra no longer labels a library as FastAPI.
