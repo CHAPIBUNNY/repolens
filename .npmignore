@@ -34,6 +34,7 @@ AI.md
 *.backup
 .DS_Store
 .repolens/
+coverage/
 
 # Environment
 .env

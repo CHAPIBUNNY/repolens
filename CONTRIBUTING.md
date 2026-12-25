@@ -95,8 +95,9 @@ You can now run RepoLens locally:
 Before submitting a pull request, ensure tests pass.
 
     npm test
+    npm run test:coverage
 
-All tests must pass before a contribution can be merged.
+All tests must pass before a contribution can be merged. Coverage must stay at or above 90% for lines, statements, and functions, and at or above 87% for branches.
 
 ---
 

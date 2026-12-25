@@ -80,6 +80,7 @@
     "docs:publish": "node bin/repolens.js publish",
     "init:test": "node src/cli.js init --target /tmp/repolens-init-test",
     "test": "NODE_ENV=test vitest run --no-watch --reporter=verbose",
+    "test:coverage": "NODE_ENV=test vitest run --no-watch --coverage --reporter=verbose",
     "pack:check": "npm pack",
     "audit:runtime": "node scripts/audit-runtime.js",
     "eval:docs": "node eval/run.js",
@@ -101,6 +102,7 @@
     "@sentry/node": "^11.27.0"
   },
   "devDependencies": {
+    "@vitest/coverage-v8": "^5.1.2",
     "tinyexec": "^1.6.0",
     "vitest": "^5.1.2"
   },
