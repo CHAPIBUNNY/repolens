@@ -162,11 +162,11 @@ describe("remaining graph, scan, ask, TypeScript, and init branches", () => {
 
     tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "repolens-init-gap-"));
     globalThis.fetch = vi.fn(async (url) => {
-      const href = String(url);
-      if (href.includes("api.notion.com")) {
+      const parsed = new URL(String(url));
+      if (parsed.hostname === "api.notion.com") {
         return new Response(JSON.stringify({ code: "object_not_found", message: "missing" }), { status: 400 });
       }
-      if (href.includes("/rest/api/space/")) {
+      if (parsed.pathname.includes("/rest/api/space/")) {
         return new Response("no", { status: 401 });
       }
       return new Response("no", { status: 500 });

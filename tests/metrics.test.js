@@ -91,6 +91,18 @@ describe("metrics", () => {
     expect(result.daysSinceUpdate).toBe(0);
   });
 
+  it("treats a markdown mtime slightly ahead of now as zero days old", async () => {
+    tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "repolens-metrics-future-"));
+    const file = path.join(tempDir, "overview.md");
+    await fs.writeFile(file, "# Overview\n");
+    const future = new Date(Date.now() + 60_000);
+    await fs.utimes(file, future, future);
+    const result = await detectStaleness(tempDir, 90);
+    expect(result.daysSinceUpdate).toBe(0);
+    expect(result.score).toBe(100);
+    expect(result.isStale).toBe(false);
+  });
+
   it("flags stale markdown older than the threshold", async () => {
     tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "repolens-metrics-stale-"));
     const file = path.join(tempDir, "old.md");

@@ -65,14 +65,14 @@ describe("interactive init wizard", () => {
     tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "repolens-wizard-full-"));
     process.env.GITHUB_TOKEN = "ghp_testtokenvalue0000000000000000000000";
     globalThis.fetch = vi.fn(async (url) => {
-      const href = String(url);
-      if (href.includes("api.notion.com")) {
+      const parsed = new URL(String(url));
+      if (parsed.hostname === "api.notion.com") {
         return new Response(JSON.stringify({ object: "page" }), { status: 200 });
       }
-      if (href.includes("/rest/api/space/")) {
+      if (parsed.pathname.includes("/rest/api/space/")) {
         return new Response(JSON.stringify({ name: "Docs" }), { status: 200 });
       }
-      if (href.includes("models.inference.ai.azure.com")) {
+      if (parsed.hostname === "models.inference.ai.azure.com") {
         return new Response(JSON.stringify({ choices: [{ message: { content: "OK" } }] }), { status: 200 });
       }
       return new Response("no", { status: 500 });

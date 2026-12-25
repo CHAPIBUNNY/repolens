@@ -143,7 +143,7 @@ export async function detectStaleness(docsPath, staleThreshold = 90) {
         return {
           file,
           mtime: stats.mtime.getTime(),
-          daysSince: Math.floor((now - stats.mtime.getTime()) / (24 * 60 * 60 * 1000)),
+          daysSince: Math.max(0, Math.floor((now - stats.mtime.getTime()) / (24 * 60 * 60 * 1000))),
         };
       })
     );
@@ -154,7 +154,7 @@ export async function detectStaleness(docsPath, staleThreshold = 90) {
     const isStale = daysSinceUpdate > staleThreshold;
 
     // Calculate freshness score (100 at 0 days, 0 at staleThreshold days)
-    const score = Math.max(0, 100 - (daysSinceUpdate / staleThreshold) * 100);
+    const score = Math.min(100, Math.max(0, 100 - (daysSinceUpdate / staleThreshold) * 100));
 
     // Find stale files
     const staleFiles = fileStats.filter((f) => f.daysSince > staleThreshold);

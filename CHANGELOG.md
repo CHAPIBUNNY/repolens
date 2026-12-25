@@ -10,6 +10,7 @@ All notable changes to RepoLens will be documented in this file.
 
 ### Fixes
 
+- Documentation freshness no longer reports a negative day count when a markdown file timestamp is slightly ahead of the current clock.
 - Python framework detection reads declared runtime dependencies. A GitHub URL or a test-only `fastapi` extra no longer labels a library as FastAPI.
 - `ask` answers Go file import questions from the package node, so `main.go` is not reported as having no imports.
 - The code-health badge skips `tutorial/` the same way `demo` does, and both keep `docs_src/tutorial` documentation examples.
