@@ -8,6 +8,19 @@ All notable changes to RepoLens will be documented in this file.
 
 - Show TanStack Router file routes and their source files for React, Solid and Vue. Pathless layouts are omitted from URLs, `$id` is shown as `:id`, and a splat as `*`.
 
+### Fixes
+
+- Python framework detection reads declared runtime dependencies. A GitHub URL or a test-only `fastapi` extra no longer labels a library as FastAPI.
+- `ask` answers Go file import questions from the package node, so `main.go` is not reported as having no imports.
+- The code-health badge skips `tutorial/` the same way `demo` does, and both keep `docs_src/tutorial` documentation examples.
+- `ask` and `cross-repo` health scores use the same JSDoc and security inputs as `demo` and `badge`.
+- `ask` cycle answers mention type-only cycles even when runtime cycles exist.
+- Scan language labels say TypeScript when the tree is `.ts`, and they do not list C from `CMakeLists.txt` alone.
+- `Tools/changelog-authors` is not described as authentication.
+- fzf-style `shell/`, `plugin/`, and `man/` folders stay visible in onboarding and `ask`. Go tests are listed next to Minitest when both exist.
+- sqlmodel onboarding starts at the library package, not `docs_src`.
+- Review follow-up: Go `ask` import answers use each file's own import list, badge scoring keeps Java package folders named `tutorial`, Maven manifests still label Java when sources sit below the language walk, and FastAPI detection accepts environment markers, direct references, and commented TOML headers.
+
 ### Branding
 
 - Replace the emerald aperture icon with the Concept 2 mark: a deep navy tile with a split cyan and white ring and grid glyphs. Updates `assets/logo-400.png`, `assets/Avatar.png`, `assets/logo.svg`, `assets/social-preview.png`, `gallery/assets/logo.png`, and `gallery/assets/favicon.ico` (16, 32, and 48 px). Discord notifications now use `assets/logo-400.png` as the webhook avatar.

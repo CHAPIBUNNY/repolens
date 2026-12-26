@@ -1,6 +1,8 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { analyzeComplexity, computeCodeHealth } from "../analyzers/complexity-analyzer.js";
+import { analyzeJSDoc } from "../analyzers/jsdoc-analyzer.js";
+import { analyzeSecurityPatterns } from "../analyzers/security-patterns.js";
 import { analyzeDependencyGraph } from "../analyzers/dependency-graph.js";
 import { loadConfig } from "../core/config.js";
 import { detectRepoLanguages } from "../core/languages.js";
@@ -117,7 +119,11 @@ async function scanOne(entry, cwd) {
   if (files.length) {
     try {
       const complexity = await analyzeComplexity(files, entry.root);
-      health = computeCodeHealth(complexity, graph, null, null);
+      let jsdoc = null;
+      let security = null;
+      try { jsdoc = await analyzeJSDoc(files, entry.root); } catch { jsdoc = null; }
+      try { security = await analyzeSecurityPatterns(files, entry.root); } catch { security = null; }
+      health = computeCodeHealth(complexity, graph, jsdoc, security);
     } catch {
       health = { stats: { avgScore: null, totalFiles: 0 }, modules: [], hotspots: [] };
     }

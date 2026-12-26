@@ -37,7 +37,15 @@ export function isDefaultDevArtifact(file) {
   if (base.endsWith(".snap") && !base.startsWith(".")) return true;
   const packageStart = jvmPackageStart(parts.concat(base));
   const dirs = packageStart === -1 ? parts : parts.slice(0, packageStart);
-  return dirs.some((segment) => DEV_ARTIFACT_SEGMENTS.has(segment));
+  return dirs.some((segment, index) => {
+    if (!DEV_ARTIFACT_SEGMENTS.has(segment)) return false;
+    // `docs_src/tutorial` is documentation source for libraries such as SQLModel,
+    // not a maintainer tutorial dump. Keep those files in the scan.
+    if ((segment === "tutorial" || segment === "tutorials") && dirs.slice(0, index).includes("docs_src")) {
+      return false;
+    }
+    return true;
+  });
 }
 
 /**

@@ -94,7 +94,14 @@ export function isSnapshotPath(filePath) {
 
 export function isDevArtifactPath(filePath) {
   if (isSnapshotPath(filePath)) return true;
-  return directorySegments(filePath).some((segment) => DEV_ARTIFACT_DIRECTORIES.has(segment));
+  const dirs = directorySegments(filePath);
+  return dirs.some((segment, index) => {
+    if (!DEV_ARTIFACT_DIRECTORIES.has(segment)) return false;
+    if ((segment === "tutorial" || segment === "tutorials") && dirs.slice(0, index).includes("docs_src")) {
+      return false;
+    }
+    return true;
+  });
 }
 
 /** True when a directory above the file is a tooling, example, or docs directory. */
