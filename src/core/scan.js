@@ -3,6 +3,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { info, warn } from "../utils/logger.js";
 import { trackScan } from "../utils/telemetry.js";
+import { extractJsImports } from "../analyzers/import-parsers.js";
+import { stripJsComments } from "../utils/js-lexer.js";
 import { detectMonorepo } from "../analyzers/monorepo-detector.js";
 import { isInsideRoot } from "../utils/safe-path.js";
 import { isDevArtifactPath, isNonProductPath, isTestPath, isToolingPath } from "../utils/path-roles.js";
@@ -91,6 +93,65 @@ function isVueRouterFile(content) {
   const hasConstructor = /new\s+VueRouter\s*\(/.test(content);
   const hasFactory = /createRouter\s*\(/.test(content) && hasImport;
   return hasImport || hasConstructor || hasFactory;
+}
+
+function tanStackPath(path) {
+  const parts = path.split("/").filter((part) => part && !part.startsWith("_"));
+  return "/" + parts.map((part) => part === "$" ? "*" : part.replace(/^\$/, ":")).join("/");
+}
+
+function extractTanStackRoutes(content, file) {
+  if (!content.includes("@tanstack/") || /(^|\/)routeTree\.gen\.[jt]sx?$/.test(norm(file))) return [];
+
+  // Vue templates and styles can contain examples that look like calls.
+  if (file.endsWith(".vue")) {
+    const scripts = content.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi);
+    content = Array.from(scripts, (match) => match[1]).join("\n");
+  }
+  const factories = new Map();
+  for (const entry of extractJsImports(content)) {
+    if (entry.kind !== "import" || !/^@tanstack\/(react|solid|vue)-router$/.test(entry.specifier)) continue;
+    for (const { imported, local } of entry.bindings) {
+      if (["createFileRoute", "createRootRoute", "createRootRouteWithContext", "*"].includes(imported)) {
+        factories.set(local, imported);
+      }
+    }
+  }
+  if (!factories.size) return [];
+
+  // The lexer keeps offsets intact, so the call arguments can be read from the
+  // comment-free source without mistaking an example in a literal for a call.
+  const candidates = [];
+  const code = stripJsComments(content, {
+    onTopLevelIdentifier(name, start, previous) {
+      if (previous !== "." && factories.has(name)) {
+        candidates.push({ factory: factories.get(name), end: start + name.length });
+      }
+    },
+  });
+  const routes = [];
+  for (const candidate of candidates) {
+    let { factory, end } = candidate;
+    if (factory === "*") {
+      const member = /^\s*\.\s*(createFileRoute|createRootRouteWithContext|createRootRoute)\b/.exec(code.slice(end));
+      if (!member) continue;
+      factory = member[1];
+      end += member[0].length;
+    }
+
+    const tail = code.slice(end);
+    let path = "/";
+    if (factory === "createFileRoute") {
+      // Only a static path in a complete factory call identifies a file route.
+      const call = /^\s*\(\s*(?:"([^"\\\r\n]*)"|'([^'\\\r\n]*)'|`([^`\\\r\n]*)`)\s*,?\s*\)\s*\(/.exec(tail);
+      if (!call || call[3]?.includes("${")) continue;
+      path = tanStackPath(call[1] ?? call[2] ?? call[3]);
+    } else if (!/^\s*(?:<(?:[^<>]|<[^<>]*>)*>\s*)?\(/.test(tail)) {
+      continue;
+    }
+    routes.push({ file, path, framework: "TanStack Router" });
+  }
+  return routes;
 }
 
 /** Sphinx `docs/conf.py` (or `doc/`, `documentation/`, `sphinx/`). Not a product module. */
@@ -1084,33 +1145,22 @@ export async function scanRepo(cfg) {
     framework: "Next.js"
   }));
 
-  // Extract React Router routes
+  // Read each router source once and preserve the existing React/Vue page order.
+  const vuePages = [];
+  const tanStackPages = [];
   for (const file of files) {
     if (isNonProductPath(file) || skipDocsRoute(file)) continue;
-    if (file.endsWith(".tsx") || file.endsWith(".jsx")) {
-      const absoluteFile = path.join(repoRoot, file);
-      const content = await readFileSafe(absoluteFile);
-      
-      if (isReactRouterFile(content)) {
-        const reactRoutes = extractReactRoutes(content, file);
-        pages.push(...reactRoutes);
-      }
+    if (!/\.(?:[jt]sx?|vue)$/.test(file)) continue;
+    const content = await readFileSafe(path.join(repoRoot, file));
+    if (/\.[jt]sx$/.test(file)) {
+      if (isReactRouterFile(content)) pages.push(...extractReactRoutes(content, file));
+    } else if (isVueRouterFile(content)) {
+      vuePages.push(...extractVueRoutes(content, file));
     }
+    tanStackPages.push(...extractTanStackRoutes(content, file));
   }
-
-  // Extract Vue Router routes
-  for (const file of files) {
-    if (isNonProductPath(file) || skipDocsRoute(file)) continue;
-    if (file.endsWith(".ts") || file.endsWith(".js") || file.endsWith(".vue")) {
-      const absoluteFile = path.join(repoRoot, file);
-      const content = await readFileSafe(absoluteFile);
-      
-      if (isVueRouterFile(content)) {
-        const vueRoutes = extractVueRoutes(content, file);
-        pages.push(...vueRoutes);
-      }
-    }
-  }
+  for (const page of vuePages) pages.push(page);
+  for (const page of tanStackPages) pages.push(page);
 
   // Extract repository metadata (pass files for language detection)
   const metadata = await extractRepoMetadata(repoRoot, files);

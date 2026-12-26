@@ -4,6 +4,10 @@ All notable changes to RepoLens will be documented in this file.
 
 ## Unreleased
 
+### Route Map
+
+- Show TanStack Router file routes and their source files for React, Solid and Vue. Pathless layouts are omitted from URLs, `$id` is shown as `:id`, and a splat as `*`.
+
 ### Fixes
 
 - Python framework detection reads declared runtime dependencies. A GitHub URL or a test-only `fastapi` extra no longer labels a library as FastAPI.
