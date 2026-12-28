@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseCliArgs } from "../src/cli-args.js";
-import { globToRegExp, layerForPath, pathMatches, pathMatchesAny } from "../src/boundaries/match.js";
+import { globToRegExp, layerForPath, normalizeRepoPath, pathMatches, pathMatchesAny } from "../src/boundaries/match.js";
 import { boundariesConfigured, validateBoundaries, validateRepositoryBoundaries } from "../src/boundaries/validate.js";
 import { renderBoundariesCommentSection, renderBoundariesJson, renderBoundariesMarkdown, renderBoundariesSection } from "../src/boundaries/render.js";
 import { runBoundariesCli } from "../src/boundaries/run.js";
@@ -121,6 +121,15 @@ describe("boundary path matching", () => {
     expect(pathMatchesAny("src/ui/app.js", ["src/core/**", "src/ui/**"])).toBe(true);
     expect(pathMatchesAny("src/ui/app.js", [])).toBe(false);
     expect(layerForPath("other.js", [{ name: "ui", paths: ["src/ui/**"] }])).toBe(null);
+  });
+
+  it("strips trailing slashes in linear time", () => {
+    expect(normalizeRepoPath("./src/ui///")).toBe("src/ui");
+    expect(normalizeRepoPath("src\\ui\\")).toBe("src/ui");
+    const started = Date.now();
+    expect(normalizeRepoPath(`${"/".repeat(100000)}x`)).toBe(`${"/".repeat(100000)}x`);
+    expect(normalizeRepoPath(`src/${"/".repeat(100000)}`)).toBe("src");
+    expect(Date.now() - started).toBeLessThan(1000);
   });
 });
 

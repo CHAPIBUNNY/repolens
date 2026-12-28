@@ -4,11 +4,12 @@
  * directories. A pattern with no glob matches that path and everything under it.
  */
 
+import { trimTrailingSlashes } from "../utils/path-roles.js";
+
 export function normalizeRepoPath(value) {
-  return String(value || "")
-    .replace(/\\/g, "/")
-    .replace(/^\.\//, "")
-    .replace(/\/+$/, "");
+  let text = String(value || "").replace(/\\/g, "/");
+  if (text.startsWith("./")) text = text.slice(2);
+  return trimTrailingSlashes(text);
 }
 
 function escapeRegex(text) {

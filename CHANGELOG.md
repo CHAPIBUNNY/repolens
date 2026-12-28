@@ -37,6 +37,7 @@ Security boundary validation, dependency updates, and a docs pass. `configVersio
 - `init --quick` adds `.` as a module root when source files sit at the repository root beside folders such as `doc/`.
 - A test layer is described as automated tests and fixtures.
 - A test module is not labeled an orchestrator.
+- Boundary path normalization strips trailing slashes with a loop, not `/\/+$/`, so a long run of `/` stays linear (CodeQL `js/polynomial-redos`).
 
 ### Branding
 
