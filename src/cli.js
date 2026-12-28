@@ -337,6 +337,18 @@ async function main() {
     process.exit(code);
   }
 
+  if (command === "boundaries") {
+    const { runBoundariesCli } = await import("./boundaries/run.js");
+    const code = await runBoundariesCli({
+      target: parsed.flags["--target"] || process.cwd(),
+      configPath: parsed.flags["--config"],
+      json: Boolean(parsed.flags["--json"]),
+      out: parsed.flags["--out"],
+      fail: Boolean(parsed.flags["--fail"]),
+    });
+    process.exit(code);
+  }
+
   if (command === "app") {
     const { runGitHubApp } = await import("./github-app/run.js");
     const code = await runGitHubApp({
@@ -866,7 +878,7 @@ async function main() {
   }
 
   error(`Unknown command: ${command}`);
-  error("Available commands: init, doctor, migrate, publish, demo, watch, uninstall, feedback, mcp, badge, comment, ask, app, version, help");
+  error("Available commands: init, doctor, migrate, publish, demo, watch, uninstall, feedback, mcp, badge, comment, ask, cross-repo, boundaries, app, version, help");
   process.exit(EXIT_ERROR);
 }
 

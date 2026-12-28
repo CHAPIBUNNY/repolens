@@ -36,6 +36,8 @@ import { info, warn } from "../utils/logger.js";
 import path from "node:path";
 import { detectMaturity } from "../analyzers/maturity.js";
 import { applyBrandingFooter } from "./branding.js";
+import { boundariesConfigured, validateBoundaries } from "../boundaries/validate.js";
+import { renderBoundariesSection } from "../boundaries/render.js";
 
 export async function generateDocumentSet(scanResult, config, diffData = null, pluginManager = null) {
   info("Building structured context for AI...");
@@ -57,6 +59,10 @@ export async function generateDocumentSet(scanResult, config, diffData = null, p
   try { graphqlResult = await analyzeGraphQL(scanFiles, repoRoot); } catch (e) { warn(`GraphQL analysis failed: ${e.message}`); }
   try { tsResult = await analyzeTypeScript(scanFiles, repoRoot); } catch (e) { warn(`TypeScript analysis failed: ${e.message}`); }
   try { depGraph = await analyzeDependencyGraph(scanFiles, repoRoot); } catch (e) { warn(`Dependency graph analysis failed: ${e.message}`); }
+  let boundaryResult = { configured: false, violations: [], violationCount: 0 };
+  if (boundariesConfigured(config)) {
+    try { boundaryResult = validateBoundaries(depGraph, config); } catch (e) { warn(`Boundary validation failed: ${e.message}`); }
+  }
   try { jsdocResult = await analyzeJSDoc(scanFiles, repoRoot); } catch (e) { warn(`JSDoc analysis failed: ${e.message}`); }
   let securityResult = { detected: false, findings: [], bySeverity: { high: 0, medium: 0, low: 0 } };
   try { securityResult = await analyzeSecurityPatterns(scanFiles, repoRoot); } catch (e) { warn(`Security pattern analysis failed: ${e.message}`); }
@@ -114,6 +120,7 @@ export async function generateDocumentSet(scanResult, config, diffData = null, p
     drift: driftResult,
     security: securityResult.detected ? securityResult : undefined,
     codeHealth: complexityResult.files.length > 0 ? true : undefined,
+    boundaries: boundaryResult.configured ? boundaryResult : undefined,
     codeowners: codeowners.found ? { file: codeowners.file, ruleCount: codeowners.rules.length } : undefined,
     ownershipMap: Object.keys(ownershipMap).length > 0 ? ownershipMap : undefined,
   };
@@ -155,6 +162,7 @@ export async function generateDocumentSet(scanResult, config, diffData = null, p
         codeHealthResult,
         ownershipMap,
         pluginManager,
+        boundaryResult,
       });
       
       // Validate that content was actually generated
@@ -209,6 +217,7 @@ export async function generateDocumentSet(scanResult, config, diffData = null, p
           driftResult,
           securityResult,
           codeHealthResult,
+          boundaryResult,
         });
 
         documents.push({
@@ -270,7 +279,7 @@ function hasDocumentedExports(jsdocResult) {
 
 async function generateDocument(docPlan, context) {
   const { key } = docPlan;
-  const { scanResult, config, aiContext, moduleContext, flows, diffData, graphqlResult, tsResult, jsdocResult, depGraph, driftResult, securityResult, codeHealthResult, ownershipMap, pluginManager } = context;
+  const { scanResult, config, aiContext, moduleContext, flows, diffData, graphqlResult, tsResult, jsdocResult, depGraph, driftResult, securityResult, codeHealthResult, ownershipMap, pluginManager, boundaryResult } = context;
   
   switch (key) {
     case "executive_summary":
@@ -325,8 +334,11 @@ async function generateDocument(docPlan, context) {
     case "architecture_drift":
       return renderDriftReport(driftResult);
       
-    case "security_hotspots":
-      return renderSecurityHotspots(securityResult);
+    case "security_hotspots": {
+      const hotspots = renderSecurityHotspots(securityResult);
+      const section = renderBoundariesSection(boundaryResult);
+      return section ? `${hotspots.trimEnd()}\n\n${section}` : hotspots;
+    }
       
     case "code_health":
       return renderCodeHealth(codeHealthResult);

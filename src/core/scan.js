@@ -375,21 +375,22 @@ export async function detectJvmDotnetTooling(repoRoot, metadata, { skip = null }
   }
 }
 
-function applyPackageDependencySignals(allDeps, metadata) {
+function applyPackageDependencySignals(allDeps, metadata, runtimeDeps = allDeps) {
   if (!allDeps) return;
-  if (allDeps["next"]) metadata.frameworks.push("Next.js");
-  if (allDeps["react"]) metadata.frameworks.push("React");
-  if (allDeps["vue"]) metadata.frameworks.push("Vue");
-  if (allDeps["angular"] || allDeps["@angular/core"]) metadata.frameworks.push("Angular");
-  if (allDeps["express"]) metadata.frameworks.push("Express");
-  if (allDeps["fastify"]) metadata.frameworks.push("Fastify");
-  if (allDeps["nestjs"] || allDeps["@nestjs/core"]) metadata.frameworks.push("NestJS");
-  if (allDeps["svelte"]) metadata.frameworks.push("Svelte");
-  if (allDeps["solid-js"]) metadata.frameworks.push("Solid");
-  if (allDeps["hono"]) metadata.frameworks.push("Hono");
-  if (allDeps["koa"]) metadata.frameworks.push("Koa");
-  if (allDeps["hapi"] || allDeps["@hapi/hapi"]) metadata.frameworks.push("Hapi");
-  if (allDeps["electron"]) metadata.frameworks.push("Electron");
+  const runtime = runtimeDeps || {};
+  if (runtime["next"]) metadata.frameworks.push("Next.js");
+  if (runtime["react"]) metadata.frameworks.push("React");
+  if (runtime["vue"]) metadata.frameworks.push("Vue");
+  if (runtime["angular"] || runtime["@angular/core"]) metadata.frameworks.push("Angular");
+  if (runtime["express"]) metadata.frameworks.push("Express");
+  if (runtime["fastify"]) metadata.frameworks.push("Fastify");
+  if (runtime["nestjs"] || runtime["@nestjs/core"]) metadata.frameworks.push("NestJS");
+  if (runtime["svelte"]) metadata.frameworks.push("Svelte");
+  if (runtime["solid-js"]) metadata.frameworks.push("Solid");
+  if (runtime["hono"]) metadata.frameworks.push("Hono");
+  if (runtime["koa"]) metadata.frameworks.push("Koa");
+  if (runtime["hapi"] || runtime["@hapi/hapi"]) metadata.frameworks.push("Hapi");
+  if (runtime["electron"]) metadata.frameworks.push("Electron");
 
   if (allDeps["vitest"]) metadata.testFrameworks.push("Vitest");
   if (allDeps["jest"]) metadata.testFrameworks.push("Jest");
@@ -509,7 +510,12 @@ async function absorbNestedManifests(repoRoot, metadata) {
         ...manifest.dependencies,
         ...manifest.devDependencies,
         ...manifest.optionalDependencies,
-      }, metadata);
+        ...manifest.peerDependencies,
+      }, metadata, {
+        ...manifest.dependencies,
+        ...manifest.optionalDependencies,
+        ...manifest.peerDependencies,
+      });
     } catch {
       // invalid package.json
     }
@@ -568,10 +574,16 @@ async function extractRepoMetadata(repoRoot, files = []) {
     const allDeps = {
       ...pkg.dependencies,
       ...pkg.devDependencies,
-      ...pkg.optionalDependencies
+      ...pkg.optionalDependencies,
+      ...pkg.peerDependencies,
+    };
+    const runtimeDeps = {
+      ...pkg.dependencies,
+      ...pkg.optionalDependencies,
+      ...pkg.peerDependencies,
     };
 
-    applyPackageDependencySignals(allDeps, metadata);
+    applyPackageDependencySignals(allDeps, metadata, runtimeDeps);
 
     // Detect TypeScript from dependencies (supplements file detection)
     // A `typescript` devDependency alone does not make the source TypeScript: plain JavaScript
@@ -593,7 +605,7 @@ async function extractRepoMetadata(repoRoot, files = []) {
     // When it has both, the description decides: "Library that parses..." is a library,
     // while a package that calls itself a CLI keeps that label.
     const hasLibraryEntry = Boolean(pkg.main || pkg.module || pkg.exports || pkg.types || pkg.typings || pkg.browser);
-    const isShippedApp = Boolean(allDeps["electron"] || allDeps["next"]);
+    const isShippedApp = Boolean(runtimeDeps["electron"] || runtimeDeps["next"]);
     metadata.packageEntryFiles = packageEntryFiles(pkg);
     metadata.publishedPackage = pkg.private !== true && Boolean(hasLibraryEntry || hasBin);
     const description = String(pkg.description || "");

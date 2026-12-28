@@ -15,7 +15,7 @@
 RepoLens is an AI-assisted documentation intelligence system that generates architecture documentation for both technical and non-technical audiences. It analyzes codebases, infers business context and data flows, and creates audience-aware documentation using optional AI enhancement. It operates autonomously via GitHub Actions and can be triggered locally.
 
 **npm Package:** `@chappibunny/repolens`  
-**Version:** 1.21.0  
+**Version:** 1.22.0  
 **Status:** Production-ready, stable (v1.0+ with semver guarantees)  
 **License:** MIT  
 **Repository:** https://github.com/CHAPIBUNNY/repolens  
@@ -193,11 +193,12 @@ scripts/                  # Helper scripts
 - `repolens migrate` - Migrate legacy workflows + config files (adds `configVersion: 1` if missing)
 - `repolens uninstall` - Remove all RepoLens-generated files
 - `repolens feedback` - Send feedback to the RepoLens team
-- `repolens mcp` - stdio MCP server. `repolens-mcp` is the same entry. No telemetry and no update check. Logs go to stderr. Tools include `ask` (deterministic unless `deterministic: false`) and `analyze_cross_repo`
+- `repolens mcp` - stdio MCP server. `repolens-mcp` is the same entry. No telemetry and no update check. Logs go to stderr. Tools include `ask` (deterministic unless `deterministic: false`), `analyze_cross_repo`, and `validate_boundaries`
 - `repolens badge` - shields.io code-health JSON, SVG, or markdown. Does not call a model
 - `repolens comment --base <ref> --head <ref>` - architecture diff. Does not call a model unless `--ai` or `REPOLENS_COMMENT_AI=true` with AI enabled
 - `repolens ask "<question>"` - graph Q&A with citations. `--json` prints the VS Code contract. Deterministic unless `--ai`
 - `repolens cross-repo <paths...>` - compare local repositories from parsed manifests and graphs. `--json` prints schema `repolens.cross-repo.v1`
+- `repolens boundaries` - check declared import boundaries. `--json` prints schema `repolens.boundaries.v1`. `--fail` exits 2 on a violation
 - `repolens app` - GitHub App webhook. `--manifest` prints the manifest
 - `repolens version` - Display version
 - `repolens help` - Show usage

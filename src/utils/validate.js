@@ -405,6 +405,28 @@ function checkForInjection(config) {
     });
   }
 
+  if (config.boundaries && typeof config.boundaries === "object" && !Array.isArray(config.boundaries)) {
+    const checkList = (list, label) => {
+      if (!Array.isArray(list)) return;
+      list.forEach((entry, i) => {
+        if (typeof entry === "string") checkString(entry, `${label}[${i}]`);
+      });
+    };
+    (config.boundaries.layers || []).forEach((layer, i) => {
+      if (!layer || typeof layer !== "object") return;
+      if (typeof layer.name === "string") checkString(layer.name, `boundaries.layers[${i}].name`);
+      checkList(layer.paths, `boundaries.layers[${i}].paths`);
+      checkList(layer.may_import, `boundaries.layers[${i}].may_import`);
+      checkList(layer.may_not_import, `boundaries.layers[${i}].may_not_import`);
+    });
+    (config.boundaries.sensitive || []).forEach((entry, i) => {
+      if (!entry || typeof entry !== "object") return;
+      if (typeof entry.name === "string") checkString(entry.name, `boundaries.sensitive[${i}].name`);
+      checkList(entry.paths, `boundaries.sensitive[${i}].paths`);
+      checkList(entry.allowed_importers, `boundaries.sensitive[${i}].allowed_importers`);
+    });
+  }
+
   // Check domain patterns (object format: { key: { match: [] } })
   if (config.domains && typeof config.domains === "object" && !Array.isArray(config.domains)) {
     for (const [domainKey, domain] of Object.entries(config.domains)) {

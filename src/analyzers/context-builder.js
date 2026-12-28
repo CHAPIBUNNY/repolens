@@ -589,7 +589,7 @@ function describeModuleDepRole(moduleKey, moduleMetrics) {
   if (m.isOrphan) return "Isolated (no imports or importers)";
   if (m.isHub && inbound >= 15) return `Critical shared infrastructure (imported by ${inbound} modules)`;
   if (m.isHub) return `Shared infrastructure (imported by ${inbound} modules)`;
-  if (m.isOrchestrator) return `Orchestrator (coordinates ${m.fanOut} modules)`;
+  if (m.isOrchestrator && !isTestPath(moduleKey || "")) return `Orchestrator (coordinates ${m.fanOut} modules)`;
   if (m.isLeaf) return `Leaf module (consumed only, ${inbound} importer${inbound === 1 ? "" : "s"})`;
   if (inbound > 0 && m.fanOut > 0) return `Connector (${inbound} in, ${m.fanOut} out)`;
   return null;

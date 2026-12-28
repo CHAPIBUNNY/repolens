@@ -1,6 +1,6 @@
 {
   "name": "@chappibunny/repolens",
-  "version": "1.21.0",
+  "version": "1.22.0",
   "mcpName": "io.github.CHAPIBUNNY/repolens",
   "description": "AI-assisted documentation intelligence system for technical and non-technical audiences",
   "license": "MIT",
@@ -98,7 +98,7 @@
     "zod": "4.6.7"
   },
   "optionalDependencies": {
-    "@sentry/node": "^11.27.0"
+    "@sentry/node": "^11.29.0"
   },
   "devDependencies": {
     "tinyexec": "^1.6.0",

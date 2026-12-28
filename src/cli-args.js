@@ -18,6 +18,7 @@ const BOOLEAN_FLAGS = new Set([
   "--dry-run",
   "--force",
   "--strict",
+  "--fail",
   "--verbose",
   "--manifest",
   "--json",

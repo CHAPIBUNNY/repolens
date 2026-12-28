@@ -424,6 +424,111 @@ export function validateConfig(config) {
     }
   }
 
+  // Optional security boundaries for `repolens boundaries`.
+  // Layers name path groups and allowed or forbidden import directions.
+  // Sensitive paths list the only importers allowed to reach them.
+  // configVersion stays 1. Existing configs keep working.
+  if (config.boundaries !== undefined) {
+    if (typeof config.boundaries !== "object" || Array.isArray(config.boundaries) || config.boundaries === null) {
+      errors.push("boundaries must be an object");
+    } else {
+      const checkPattern = (value, label) => {
+        if (typeof value !== "string" || value.trim() === "") {
+          errors.push(`${label} must be a non-empty string`);
+          return;
+        }
+        if (value.includes("\0") || /[\u0000-\u001f\u007f]/.test(value)) {
+          errors.push(`${label} contains a null byte or control character`);
+        }
+        if (/[;|&`$<>()]/.test(value) || value.includes("$(") || value.includes("${")) {
+          errors.push(`${label} contains unsupported characters`);
+        }
+        if (value.startsWith("/") || value.startsWith("\\") || /^[A-Za-z]:[\\/]/.test(value)) {
+          errors.push(`${label} must be a repository-relative path`);
+        }
+        if (value.split(/[\\/]/).some((part) => part === "..")) {
+          errors.push(`${label} must not contain ..`);
+        }
+      };
+      const checkName = (value, label) => {
+        if (typeof value !== "string" || value.trim() === "") {
+          errors.push(`${label} must be a non-empty string`);
+          return;
+        }
+        if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(value)) {
+          errors.push(`${label} must be a simple name (letters, digits, dot, underscore, hyphen)`);
+        }
+      };
+      if (config.boundaries.layers !== undefined) {
+        if (!Array.isArray(config.boundaries.layers)) {
+          errors.push("boundaries.layers must be an array");
+        } else {
+          const names = new Set();
+          config.boundaries.layers.forEach((layer, idx) => {
+            if (!layer || typeof layer !== "object" || Array.isArray(layer)) {
+              errors.push(`boundaries.layers[${idx}] must be an object`);
+              return;
+            }
+            checkName(layer.name, `boundaries.layers[${idx}].name`);
+            if (typeof layer.name === "string") {
+              if (names.has(layer.name)) errors.push(`boundaries.layers[${idx}].name is duplicated`);
+              names.add(layer.name);
+            }
+            if (!Array.isArray(layer.paths) || layer.paths.length === 0) {
+              errors.push(`boundaries.layers[${idx}].paths must be a non-empty array`);
+            } else {
+              layer.paths.forEach((pattern, pIdx) => {
+                checkPattern(pattern, `boundaries.layers[${idx}].paths[${pIdx}]`);
+              });
+            }
+            for (const field of ["may_import", "may_not_import"]) {
+              if (layer[field] === undefined) continue;
+              if (!Array.isArray(layer[field])) {
+                errors.push(`boundaries.layers[${idx}].${field} must be an array`);
+              } else {
+                layer[field].forEach((name, nIdx) => {
+                  checkName(name, `boundaries.layers[${idx}].${field}[${nIdx}]`);
+                });
+              }
+            }
+          });
+        }
+      }
+      if (config.boundaries.sensitive !== undefined) {
+        if (!Array.isArray(config.boundaries.sensitive)) {
+          errors.push("boundaries.sensitive must be an array");
+        } else {
+          const names = new Set();
+          config.boundaries.sensitive.forEach((entry, idx) => {
+            if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+              errors.push(`boundaries.sensitive[${idx}] must be an object`);
+              return;
+            }
+            checkName(entry.name, `boundaries.sensitive[${idx}].name`);
+            if (typeof entry.name === "string") {
+              if (names.has(entry.name)) errors.push(`boundaries.sensitive[${idx}].name is duplicated`);
+              names.add(entry.name);
+            }
+            if (!Array.isArray(entry.paths) || entry.paths.length === 0) {
+              errors.push(`boundaries.sensitive[${idx}].paths must be a non-empty array`);
+            } else {
+              entry.paths.forEach((pattern, pIdx) => {
+                checkPattern(pattern, `boundaries.sensitive[${idx}].paths[${pIdx}]`);
+              });
+            }
+            if (!Array.isArray(entry.allowed_importers) || entry.allowed_importers.length === 0) {
+              errors.push(`boundaries.sensitive[${idx}].allowed_importers must be a non-empty array`);
+            } else {
+              entry.allowed_importers.forEach((pattern, pIdx) => {
+                checkPattern(pattern, `boundaries.sensitive[${idx}].allowed_importers[${pIdx}]`);
+              });
+            }
+          });
+        }
+      }
+    }
+  }
+
   // Optional list of local repositories for `repolens cross-repo`.
   // Paths may name a sibling directory (`..` is allowed). Null bytes and
   // shell metacharacters are not. configVersion stays 1.
@@ -586,6 +691,7 @@ const VALID_CONFIG_KEYS = [
   "slack",
   "webhooks",
   "cross_repo",
+  "boundaries",
   "features",
   "ai",
   "documentation",

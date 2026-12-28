@@ -29,6 +29,7 @@ RepoLens follows semantic versioning (semver):
 | `comment` | Stable | Architecture diff between two refs. Posts one sticky pull request comment when `GITHUB_TOKEN` is set. Added in 1.15.2. `--ai` is opt-in and does not change the default body |
 | `ask` | Stable | Answer a question from the dependency graph with citations. Added in 1.18.0. Deterministic unless `--ai` |
 | `cross-repo` | Stable | Analyze two or more local repositories. Added in 1.21.0. `--json` prints schema `repolens.cross-repo.v1` |
+| `boundaries` | Stable | Check declared import boundaries. Added in 1.22.0. `--json` prints schema `repolens.boundaries.v1`. `--fail` exits 2 on a violation |
 | `app` | Stable | Self-host the GitHub App webhook. `--manifest` prints the manifest JSON. Added in 1.16.0 |
 | `version` | Stable | Display version |
 | `help` | Stable | Show usage information |
@@ -38,7 +39,7 @@ RepoLens follows semantic versioning (semver):
 | Option | Short | Status | Description |
 |--------|-------|--------|-------------|
 | `--config <path>` | — | Stable | Path to `.repolens.yml` |
-| `--target <path>` | — | Stable | Target repository path (init, doctor, migrate, demo, uninstall, badge, comment, ask) |
+| `--target <path>` | n/a | Stable | Target repository path (init, doctor, migrate, demo, uninstall, badge, comment, ask, boundaries) |
 | `--quick` | — | Stable | Skip interactive wizard for init. Markdown publisher only |
 | `--strict` | — | Stable | `publish`: exit 2 when a configured publisher is missing credentials |
 | `--dry-run` | — | Stable | Preview changes without applying (migrate) |
@@ -46,11 +47,12 @@ RepoLens follows semantic versioning (semver):
 | `--verbose` | — | Stable | Enable verbose logging |
 | `--base <ref>` | — | Stable | `comment`: base commit or ref |
 | `--head <ref>` | — | Stable | `comment`: head commit or ref |
-| `--json` | n/a | Stable | `ask`: print `{question, answer, citations, mode}`. `cross-repo`: print schema `repolens.cross-repo.v1` |
+| `--json` | n/a | Stable | `ask`: print `{question, answer, citations, mode}`. `cross-repo`: print schema `repolens.cross-repo.v1`. `boundaries`: print schema `repolens.boundaries.v1` |
+| `--fail` | n/a | Stable | `boundaries`: exit 2 when any violation is present |
 | `--deterministic` | — | Stable | `ask` and `comment`: do not call a model. `ask` default |
 | `--ai` | — | Stable | `ask` and `comment`: use the configured model when AI is enabled |
 | `--format <kind>` | — | Stable | `badge`: json (default), svg, markdown, or all |
-| `--out <path>` | n/a | Stable | `badge`: write JSON or SVG to a file. `cross-repo`: write the report to a file |
+| `--out <path>` | n/a | Stable | `badge`: write JSON or SVG to a file. `cross-repo` and `boundaries`: write the report to a file |
 | `--url <url>` | — | Stable | `badge`: public URL of the JSON file |
 | `--link <url>` | — | Stable | `badge`: page the badge links to |
 | `--label <text>` | — | Stable | `badge`: shields.io label |
@@ -69,7 +71,7 @@ RepoLens follows semantic versioning (semver):
 | `1` | Runtime error (scan failure, publish failure, etc.) |
 | `2` | Validation error (invalid config, missing files, etc.) |
 
-Unknown commands produce exit code `1`. Unknown flags, and missing values for `--config` or `--target`, produce exit code `2`. `repolens doctor` exits `2` when it finds a blocking setup problem, including a scan that matches 0 files. `demo` and `publish` exit `2` when 0 files are scanned and do not write empty docs. `watch` exits `2` when no `module_roots` directory exists and when `scan.include` matches no files. `publish --strict` exits `2` when publisher credentials are missing. `repolens app` exits `2` when `REPOLENS_APP_ID`, `REPOLENS_WEBHOOK_SECRET`, or the private key is missing. `--manifest` does not need them. `repolens ask` exits `2` when the question is missing or the scan matches 0 files. `repolens cross-repo` exits `2` when fewer than two repositories are given, a path is unsafe or missing, or every scan matches 0 files. A `--target` path that does not exist exits `2` with `Target directory not found: <path>` before any scan. `repolens` with no command prints help and exits `0`. `repolens <command> --help` prints that command's flags. `--dry-run` applies to `migrate` only. `publish` does not accept it.
+Unknown commands produce exit code `1`. Unknown flags, and missing values for `--config` or `--target`, produce exit code `2`. `repolens doctor` exits `2` when it finds a blocking setup problem, including a scan that matches 0 files. `demo` and `publish` exit `2` when 0 files are scanned and do not write empty docs. `watch` exits `2` when no `module_roots` directory exists and when `scan.include` matches no files. `publish --strict` exits `2` when publisher credentials are missing. `repolens app` exits `2` when `REPOLENS_APP_ID`, `REPOLENS_WEBHOOK_SECRET`, or the private key is missing. `--manifest` does not need them. `repolens ask` exits `2` when the question is missing or the scan matches 0 files. `repolens cross-repo` exits `2` when fewer than two repositories are given, a path is unsafe or missing, or every scan matches 0 files. `repolens boundaries` exits `2` when the scan matches 0 files, `--out` is unsafe, or `--fail` finds a violation. A `--target` path that does not exist exits `2` with `Target directory not found: <path>` before any scan. `repolens` with no command prints help and exits `0`. `repolens <command> --help` prints that command's flags. `--dry-run` applies to `migrate` only. `publish` does not accept it.
 
 `--target` must already be a directory. RepoLens does not create it.
 
@@ -150,6 +152,9 @@ outputs:
 | `webhooks.retries` | number | Integer 0 to 3. Extra attempts after the first. Default 2 |
 | `cross_repo` | object | Local repositories for `repolens cross-repo`. Optional. Added in 1.21.0. Existing configs keep working |
 | `cross_repo.repositories` | string[] | Paths to local repository directories. Relative paths resolve from the config file |
+| `boundaries` | object | Declared import layers and sensitive paths. Optional. Added in 1.22.0. Existing configs keep working |
+| `boundaries.layers` | object[] | Named path groups. Optional `may_import` and `may_not_import` list other layer names |
+| `boundaries.sensitive` | object[] | Sensitive paths and the `allowed_importers` that may import them |
 | `features` | object | Feature flags (boolean values) |
 | `branding` | boolean or object | Docs badge. Default on. `false` or `{ badge: false }` disables it |
 | `ai` | object | AI configuration |

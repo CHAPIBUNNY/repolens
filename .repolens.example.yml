@@ -45,6 +45,22 @@ ai:
 #     - ../api
 #     - ../web
 
+# Security boundaries (optional). Used by `repolens boundaries`.
+# boundaries:
+#   layers:
+#     - name: ui
+#       paths: [src/ui/**]
+#       may_import: [core, ui]
+#       may_not_import: [data]
+#     - name: core
+#       paths: [src/core/**]
+#     - name: data
+#       paths: [src/data/**]
+#   sensitive:
+#     - name: crypto
+#       paths: [src/crypto/**]
+#       allowed_importers: [src/auth/**]
+
 # Documentation output configuration
 documentation:
   output_dir: ".repolens" # Where to write markdown files
