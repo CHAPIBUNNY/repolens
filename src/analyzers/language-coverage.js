@@ -8,10 +8,10 @@ import path from "node:path";
 import { LANGUAGE_PROFILES } from "../core/languages.js";
 import { isNonProductPath } from "../utils/path-roles.js";
 
-export const ANALYZED_LANGUAGES_TEXT = "JavaScript/TypeScript, Python, Go, Java, and C#";
-export const ANALYZED_LANGUAGES_OR_TEXT = "JavaScript/TypeScript, Python, Go, Java, or C#";
+export const ANALYZED_LANGUAGES_TEXT = "JavaScript/TypeScript, Python, Go, Rust, Java, and C#";
+export const ANALYZED_LANGUAGES_OR_TEXT = "JavaScript/TypeScript, Python, Go, Rust, Java, or C#";
 
-const ANALYZED_EXTENSIONS = new Set([".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".py", ".pyw", ".go", ".java", ".cs"]);
+const ANALYZED_EXTENSIONS = new Set([".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".py", ".pyw", ".go", ".rs", ".java", ".cs"]);
 
 // A code-health badge is one number for the whole repository. Below this share of
 // product source files in analyzed languages, `repolens badge` refuses to print it.

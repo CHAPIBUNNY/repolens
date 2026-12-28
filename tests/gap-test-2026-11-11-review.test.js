@@ -113,11 +113,11 @@ describe("coverage does not hide real supported code", () => {
     expect(renderDependencyGraph(graph)).not.toContain("Partial coverage");
   });
 
-  it("analyzes 5 Python files next to 80 Rust files and says so everywhere", async () => {
+  it("analyzes 5 Python files next to 80 Swift files and says so everywhere", async () => {
     const files = [];
     for (let i = 0; i < 5; i++) files.push(await write(`python/pkg/m${i}.py`, i ? "from . import m0\n" : "X = 1\n"));
     await write("python/pkg/__init__.py", "");
-    for (let i = 0; i < 80; i++) files.push(await write(`src/r${i}.rs`, "pub fn f() {}\n"));
+    for (let i = 0; i < 80; i++) files.push(await write(`src/r${i}.swift`, "pub fn f() {}\n"));
     const coverage = computeLanguageCoverage(files);
     expect(coverage.status).toBe("partial");
     expect(coverage.analyzedBase).toBe(5);
@@ -127,21 +127,21 @@ describe("coverage does not hide real supported code", () => {
     expect(graph.summary).toContain("no circular dependencies among analyzed files");
     const md = renderDependencyGraph(graph);
     expect(md).toContain("**Partial coverage:** import analysis covers 5 of 85 product source files (6%)");
-    expect(md).toContain("Rust (80 product files) is not analyzed");
+    expect(md).toContain("Swift (80 product files) is not analyzed");
     const health = computeCodeHealth(await analyzeComplexity(files, tempDir), graph, null, null);
     expect(health.stats.totalFiles).toBe(5);
-    expect(health.summary).toContain("Rust not scored");
+    expect(health.summary).toContain("Swift not scored");
   });
 
   it("states partial coverage in the executive summary and architecture overview", async () => {
     for (let i = 0; i < 12; i++) await write(`python/pkg/m${i}.py`, i ? "from . import m0\nfrom . import m1\n" : "X = 1\n");
     await write("python/pkg/__init__.py", "");
-    for (let i = 0; i < 40; i++) await write(`src/r${i}.rs`, "pub fn f() {}\n");
+    for (let i = 0; i < 40; i++) await write(`src/r${i}.swift`, "pub fn f() {}\n");
     const config = {
       __repoRoot: tempDir,
       project: { name: "hybrid" },
       module_roots: ["python", "src"],
-      scan: { include: ["**/*.{py,rs}"], ignore: [] },
+      scan: { include: ["**/*.{py,swift}"], ignore: [] },
       documentation: { sections: ["executive_summary", "system_overview", "architecture_overview", "dependency_graph", "code_health"], include_artifacts: false },
       branding: false,
     };
@@ -156,14 +156,14 @@ describe("coverage does not hide real supported code", () => {
 
   it("only suppresses analysis when no supported product code exists", () => {
     expect(computeLanguageCoverage(["docs/site/main.js", "src/A.kt"]).status).toBe("unsupported");
-    expect(computeLanguageCoverage(["tests/helper.py", "src/lib.rs"]).status).toBe("unsupported");
+    expect(computeLanguageCoverage(["tests/helper.py", "src/lib.swift"]).status).toBe("unsupported");
     expect(computeLanguageCoverage(["third_party/x/a.js", "src/A.swift"]).status).toBe("unsupported");
     expect(computeLanguageCoverage(["src/wwwroot/site.js", "src/A.kt", "src/B.kt"]).status).toBe("partial");
   });
 
   it("puts the badge boundary at 10% of product source files", () => {
-    const at = ["a.py", ...Array.from({ length: 9 }, (_, i) => `r${i}.rs`)];
-    const below = ["a.py", ...Array.from({ length: 10 }, (_, i) => `r${i}.rs`)];
+    const at = ["a.py", ...Array.from({ length: 9 }, (_, i) => `r${i}.swift`)];
+    const below = ["a.py", ...Array.from({ length: 10 }, (_, i) => `r${i}.swift`)];
     expect(computeLanguageCoverage(at).share).toBeCloseTo(0.1);
     expect(badgeCoverageOk(computeLanguageCoverage(at))).toBe(true);
     expect(badgeCoverageOk(computeLanguageCoverage(below))).toBe(false);
@@ -251,14 +251,14 @@ describe("Vue and Svelte component libraries keep their badge", () => {
     });
   }
 
-  it("still refuses Kotlin or Swift with incidental docs JS, and Python next to many Rust files", async () => {
+  it("still refuses Kotlin or Swift with incidental docs JS, and Python next to many Swift files", async () => {
     expect(badgeCoverageOk(computeLanguageCoverage(["docs/site/main.js", "src/A.kt"]))).toBe(false);
     expect(badgeCoverageOk(computeLanguageCoverage(["docs/main.js", ...Array.from({ length: 20 }, (_, i) => `Sources/App/A${i}.swift`)]))).toBe(false);
-    const hybrid = computeLanguageCoverage(["a.py", ...Array.from({ length: 10 }, (_, i) => `r${i}.rs`)]);
+    const hybrid = computeLanguageCoverage(["a.py", ...Array.from({ length: 10 }, (_, i) => `r${i}.swift`)]);
     expect(hybrid.status).toBe("partial");
     expect(badgeCoverageOk(hybrid)).toBe(false);
-    // Vue does not dilute the share, but it does not rescue a Rust majority either.
-    const mixed = computeLanguageCoverage(["a.ts", ...Array.from({ length: 10 }, (_, i) => `r${i}.rs`), ...Array.from({ length: 50 }, (_, i) => `c${i}.vue`)]);
+    // Vue does not dilute the share, but it does not rescue a Swift majority either.
+    const mixed = computeLanguageCoverage(["a.ts", ...Array.from({ length: 10 }, (_, i) => `r${i}.swift`), ...Array.from({ length: 50 }, (_, i) => `c${i}.vue`)]);
     expect(badgeCoverageOk(mixed)).toBe(false);
   });
 });

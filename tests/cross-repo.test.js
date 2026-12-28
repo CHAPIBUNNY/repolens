@@ -209,10 +209,10 @@ describe("cross-repo analysis", () => {
     expect(report.localReferences.some((row) => row.from === "svc" && row.to === "shared")).toBe(true);
     expect(report.localReferences.some((row) => row.from === "crate" && row.to === "shared")).toBe(true);
     const rust = report.repositories.find((repo) => repo.path === "crate");
-    expect(rust.cycleCount).toBeNull();
-    expect(rust.coverage).toBe("unsupported");
+    expect(rust.cycleCount).toBe(0);
+    expect(rust.coverage).not.toBe("unsupported");
     const markdown = renderCrossRepoMarkdown(report);
-    expect(markdown).toContain("Cycles: not analyzed");
+    expect(markdown).toMatch(/### crate \(`crate`\)[\s\S]*?- Cycles: 0\n/);
   });
 
   it("redacts secrets that appear in a package name or specifier", async () => {
