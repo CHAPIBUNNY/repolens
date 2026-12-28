@@ -11,6 +11,7 @@ All notable changes to RepoLens will be documented in this file.
 ### Route Map
 
 - Show TanStack Router file routes and their source files for React, Solid and Vue. Pathless layouts are omitted from URLs, `$id` is shown as `:id`, and a splat as `*`.
+- Vue `<script>` extraction for TanStack Router uses a linear scan. Closing tags such as `</script >` are recognized, and template or style examples stay ignored (CodeQL `js/bad-tag-filter`, alert #21).
 
 ## 1.22.0 (2026-12-28)
 

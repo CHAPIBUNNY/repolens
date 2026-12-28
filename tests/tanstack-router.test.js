@@ -8,7 +8,7 @@ vi.mock("../src/ai/provider.js", () => ({
   isAIEnabled: vi.fn().mockReturnValue(false),
 }));
 
-import { scanRepo } from "../src/core/scan.js";
+import { extractVueScriptBlocks, scanRepo } from "../src/core/scan.js";
 import { renderRouteMap } from "../src/renderers/render.js";
 
 let repo;
@@ -107,6 +107,42 @@ describe("TanStack Router file routes", () => {
     ]);
   });
 
+  it("reads Vue script blocks whose closing tag has trailing whitespace", async () => {
+    await write("src/routes/about.vue", [
+      '<template>createFileRoute("/example")({})</template>',
+      '<script setup lang="ts">',
+      'import { createFileRoute } from "@tanstack/vue-router";',
+      'const Route = createFileRoute("/about")({});',
+      "</script >",
+    ].join("\n"));
+
+    expect(tanstackRoutes(await scan())).toEqual([
+      { file: "src/routes/about.vue", path: "/about", framework: "TanStack Router" },
+    ]);
+  });
+
+  it("joins multiple Vue script blocks and ignores template and style", async () => {
+    await write("src/routes/about.vue", [
+      "<template>",
+      '  <pre>createFileRoute("/from-template")({})</pre>',
+      '  <script>createFileRoute("/nested-script")({})</script>',
+      "</template>",
+      "<script>",
+      'import { createFileRoute } from "@tanstack/vue-router";',
+      "</script>",
+      '<script setup lang="ts">',
+      'const Route = createFileRoute("/about")({});',
+      "</script>",
+      "<style>",
+      'const ignored = createFileRoute("/from-style")({});',
+      "</style>",
+    ].join("\n"));
+
+    expect(tanstackRoutes(await scan())).toEqual([
+      { file: "src/routes/about.vue", path: "/about", framework: "TanStack Router" },
+    ]);
+  });
+
   it("does not treat comments, literals, non-router bindings, or type-only imports as routes", async () => {
     await write("src/routes/fakes.tsx", [
       'import { createFileRoute } from "@tanstack/react-router";',
@@ -153,5 +189,102 @@ describe("TanStack Router file routes", () => {
     expect(tanstackRoutes(await scan())).toEqual([
       { file: "src/routes/real.tsx", path: "/real", framework: "TanStack Router" },
     ]);
+  });
+});
+
+describe("Vue script block extraction", () => {
+  it("extracts script and script setup bodies with attributes", () => {
+    const source = [
+      '<script lang="ts">',
+      "const a = 1;",
+      "</script>",
+      '<script setup lang="ts">',
+      "const b = 2;",
+      "</script>",
+    ].join("\n");
+    expect(extractVueScriptBlocks(source)).toEqual(["\nconst a = 1;\n", "\nconst b = 2;\n"]);
+  });
+
+  it("matches closing tags with whitespace, junk, and mixed case", () => {
+    expect(extractVueScriptBlocks("<SCRIPT>one</SCRIPT >")).toEqual(["one"]);
+    expect(extractVueScriptBlocks("<script>two</script\t>")).toEqual(["two"]);
+    expect(extractVueScriptBlocks('<script>three</script foo="bar">')).toEqual(["three"]);
+    expect(extractVueScriptBlocks("<script>four</ script>")).toEqual(["four"]);
+  });
+
+  it("ignores template, style, comments, and similarly named tags", () => {
+    const source = [
+      "<!-- <script>commented</script> -->",
+      "<template>",
+      "  <template #default><script>nested</script></template>",
+      "</template>",
+      "<style scoped>.x { color: red; }</style>",
+      "<scripting>not a script</scripting>",
+      "<script>kept</script>",
+    ].join("\n");
+    expect(extractVueScriptBlocks(source)).toEqual(["kept"]);
+  });
+
+  it("keeps a quoted greater-than in a script attribute", () => {
+    expect(extractVueScriptBlocks('<script data-note="a>b">body</script>')).toEqual(["body"]);
+  });
+
+  it("returns no blocks for empty, unclosed, or non-script input", () => {
+    expect(extractVueScriptBlocks("")).toEqual([]);
+    expect(extractVueScriptBlocks(null)).toEqual([]);
+    expect(extractVueScriptBlocks("plain text")).toEqual([]);
+    expect(extractVueScriptBlocks("<template>only</template>")).toEqual([]);
+    expect(extractVueScriptBlocks("<script>unclosed")).toEqual([]);
+    expect(extractVueScriptBlocks("<script src='x' />")).toEqual([]);
+    expect(extractVueScriptBlocks("<script>partial close</script")).toEqual([]);
+    expect(extractVueScriptBlocks("<script setup")).toEqual([]);
+  });
+
+  it("skips markup that is not a script tag and keeps later script bodies", () => {
+    const source = [
+      "<!DOCTYPE html>",
+      "<?xml version='1.0'?>",
+      "<  script>ignored</script>",
+      "<script>kept <div></div> and </scriptx> text</script>",
+    ].join("\n");
+    expect(extractVueScriptBlocks(source)).toEqual(["kept <div></div> and </scriptx> text"]);
+  });
+
+  it("skips comments and nested blocks inside template and style", () => {
+    const source = [
+      "<!-- unclosed comment",
+    ].join("\n");
+    expect(extractVueScriptBlocks(source)).toEqual([]);
+    expect(extractVueScriptBlocks([
+      "<template>",
+      "  <!-- <script>hidden</script> -->",
+      "  <template #footer>slot</template>",
+      "  <div></div>",
+      "</template>",
+      "<style>",
+      "  /* </style is not a close */",
+      "</style>",
+      "<script>after</script>",
+    ].join("\n"))).toEqual(["after"]);
+    expect(extractVueScriptBlocks("<template>open forever")).toEqual([]);
+    expect(extractVueScriptBlocks("<template>oops</template")).toEqual([]);
+    expect(extractVueScriptBlocks("<template /><script>ok</script>")).toEqual(["ok"]);
+    expect(extractVueScriptBlocks("<style /><script>css</script>")).toEqual(["css"]);
+  });
+
+  it("reads single-quoted attributes and a close tag at end of file", () => {
+    expect(extractVueScriptBlocks("<script lang='ts'>quoted</script>")).toEqual(["quoted"]);
+    expect(extractVueScriptBlocks("<script>tail</script")).toEqual([]);
+    expect(extractVueScriptBlocks("<script>tail</scr")).toEqual([]);
+    expect(extractVueScriptBlocks("<script>tail</")).toEqual([]);
+    expect(extractVueScriptBlocks("</script>")).toEqual([]);
+    expect(extractVueScriptBlocks('<script lang="ts>broken</script>')).toEqual([]);
+  });
+
+  it("stays linear on a long unclosed tag run", () => {
+    const hostile = `<script>${"<".repeat(100000)}`;
+    const started = Date.now();
+    expect(extractVueScriptBlocks(hostile)).toEqual([]);
+    expect(Date.now() - started).toBeLessThan(1000);
   });
 });
