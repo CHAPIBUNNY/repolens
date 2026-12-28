@@ -2,7 +2,23 @@
 
 All notable changes to RepoLens will be documented in this file.
 
-## Unreleased
+## 1.22.0 (2026-12-28)
+
+Security boundary validation, dependency updates, and a docs pass. `configVersion` stays 1. `ask --json` is still `{question, answer, citations, mode}`.
+
+### Security boundary validation
+
+- `repolens boundaries` checks layers and sensitive paths declared in `.repolens.yml` against the existing dependency graph for JavaScript, TypeScript, Python, Go, Java, and C#. Each violation cites the source file, the imported target, and the rule name. The default output is Markdown. `--json` prints schema `repolens.boundaries.v1`. `--fail` exits 2 when any violation is present. `--out` writes the report to a file. No model is called.
+- `boundaries` is optional on schema v1. Layers may set `may_import` and `may_not_import`. Sensitive groups list `allowed_importers`. Existing configs keep working.
+- When no boundaries are configured, the command prints one quiet line and exits 0. Generated docs and the pull request comment stay silent.
+- When boundaries are configured, Security Hotspots and `repolens comment` list the same violations.
+- MCP tool `validate_boundaries` runs the same engine. Paths stay inside the workspace. `format` is `json` (default) or `markdown`. The tool is read-only and deterministic.
+- Details are in [docs/BOUNDARIES.md](docs/BOUNDARIES.md).
+
+### Dependencies
+
+- `@sentry/node` 11.29.0 (optional).
+- GitHub Actions: `softprops/action-gh-release` 3.1.1.
 
 ### Fixes
 
@@ -16,6 +32,12 @@ All notable changes to RepoLens will be documented in this file.
 - fzf-style `shell/`, `plugin/`, and `man/` folders stay visible in onboarding and `ask`. Go tests are listed next to Minitest when both exist.
 - sqlmodel onboarding starts at the library package, not `docs_src`.
 - Review follow-up: Go `ask` import answers use each file's own import list, badge scoring keeps Java package folders named `tutorial`, Maven manifests still label Java when sources sit below the language walk, and FastAPI detection accepts environment markers, direct references, and commented TOML headers.
+- The unknown-command list now includes `cross-repo` and `boundaries`.
+- A test-only Express `devDependency` no longer labels a library as an Express HTTP server. Runtime `dependencies`, `optionalDependencies`, and `peerDependencies` still do.
+- `init --quick` adds `.` as a module root when source files sit at the repository root beside folders such as `doc/`.
+- A test layer is described as automated tests and fixtures.
+- A test module is not labeled an orchestrator.
+- Boundary path normalization strips trailing slashes with a loop, not `/\/+$/`, so a long run of `/` stays linear (CodeQL `js/polynomial-redos`).
 
 ### Branding
 
@@ -24,6 +46,7 @@ All notable changes to RepoLens will be documented in this file.
 ### Docs
 
 - Tightened the README landing page and added `assets/terminal-setup.gif`, a recording of `init`, `publish`, and `ask` on expressjs/express. CLI commands, exit codes, Action workflows, and badge hosting moved to `docs/INSTALLATION.md`. Cline setup moved to `docs/MCP.md`. Language coverage and document types moved to `docs/ARCHITECTURE.md`.
+- Documented `repolens boundaries`, schema `repolens.boundaries.v1`, and MCP `validate_boundaries`.
 
 ## 1.21.0 (2026-12-21)
 

@@ -286,6 +286,9 @@ export async function detectRepoLanguages(repoRoot) {
     }
   }
 
+  const rootHasSource = rootNames.some((name) => sourceExts.has(path.extname(name).toLowerCase()));
+  if (rootHasSource && !moduleRoots.includes(".")) moduleRoots.push(".");
+
   if (moduleRoots.length === 0) moduleRoots.push(".");
 
   moduleRoots.sort(compareRoots);

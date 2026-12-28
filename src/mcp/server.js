@@ -38,6 +38,7 @@ export function createMcpServer() {
         "Deterministic mode (the default) does not make network calls.",
         "ask answers from the dependency graph and stays deterministic unless deterministic is false.",
         "analyze_cross_repo compares local repositories inside the workspace from parsed manifests and graphs.",
+        "validate_boundaries checks declared import boundaries against the dependency graph and stays inside the workspace.",
       ].join(" "),
     }
   );
@@ -128,6 +129,20 @@ export function createMcpServer() {
       annotations: readOnly,
     },
     async (args) => callTool("analyze_cross_repo", args)
+  );
+
+  server.registerTool(
+    "validate_boundaries",
+    {
+      title: "Security boundary validation",
+      description: "Check declared import boundaries in the workspace .repolens.yml against the dependency graph. Read-only. Deterministic. No network calls. Paths stay inside the workspace. When no boundaries are configured, the report says configured is false and lists no violations.",
+      inputSchema: {
+        root: rootField,
+        format: z.enum(["json", "markdown"]).optional().describe("json (default) prints schema repolens.boundaries.v1. markdown prints a summary."),
+      },
+      annotations: readOnly,
+    },
+    async (args) => callTool("validate_boundaries", args)
   );
 
   server.registerTool(

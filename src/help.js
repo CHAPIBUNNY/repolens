@@ -9,6 +9,7 @@ const EXIT_CODES = `Exit codes:
      comment is missing a base or head ref,
      ask is missing a question, or ask scanned 0 files,
      cross-repo has fewer than two paths, an unsafe path, or 0 files,
+     boundaries scanned 0 files, or boundaries --fail found a violation,
      publish --strict is missing publisher credentials,
      app is missing its id, webhook secret, or private key,
      or feedback has no terminal`;
@@ -318,6 +319,41 @@ Examples:
   repolens comment --base origin/main --head HEAD --ai
 `,
 
+  boundaries: `
+RepoLens boundaries: check declared import boundaries
+
+Usage:
+  repolens boundaries [--target <path>] [--config <path>] [--json]
+                      [--out <path>] [--fail]
+
+Options:
+  --target <path>       Repository to read (default: current directory)
+  --config <path>       Path to .repolens.yml (discovered from --target)
+  --json                Print schema repolens.boundaries.v1
+  --out <path>          Write the report to this file instead of stdout
+  --fail                Exit 2 when any violation is present
+  --help, -h            Show this help
+
+Reads boundaries from .repolens.yml and checks them against the existing
+dependency graph for JavaScript, TypeScript, Python, Go, Java, and C#.
+Each violation cites the source file, the imported target, and the rule
+name. No model is called.
+
+When no boundaries are configured, the command prints one quiet line and
+exits 0. Layers may set may_import and may_not_import. Sensitive paths
+list allowed_importers. See docs/BOUNDARIES.md.
+
+The target directory must already exist.
+
+${EXIT_CODES}
+
+Examples:
+  repolens boundaries
+  repolens boundaries --json
+  repolens boundaries --fail
+  repolens boundaries --json --out boundaries.json
+`,
+
   "cross-repo": `
 RepoLens cross-repo: analyze several local repositories together
 
@@ -453,6 +489,7 @@ Commands:
   comment     Print or post an architecture diff for a pull request
   ask         Answer a question from the dependency graph, with citations
   cross-repo  Analyze several local repositories together
+  boundaries  Check declared import boundaries against the dependency graph
   app         Self-host the GitHub App webhook (check run and PR comment)
   version     Print the current RepoLens version
   help        Show this help message
@@ -460,9 +497,9 @@ Commands:
 Options:
   --config <path>   Path to .repolens.yml (auto-discovered if omitted)
   --target <path>   Repository path for init, doctor, migrate, demo, uninstall,
-                    badge, comment, and ask. Must already exist.
+                    badge, comment, ask, and boundaries. Must already exist.
   --format <kind>   badge: json (default), svg, markdown, or all
-  --out <path>      badge or cross-repo: write the report to this file
+  --out <path>      badge, cross-repo, or boundaries: write the report to this file
   --url <url>       badge: public URL of the JSON file, embedded in the markdown
   --link <url>      badge: page the badge links to
   --label <text>    badge: shields.io label (default: code health)
@@ -470,6 +507,8 @@ Options:
   --head <ref>      comment: head commit or ref
   --json            ask: print {question, answer, citations, mode}
                     cross-repo: print schema repolens.cross-repo.v1
+                    boundaries: print schema repolens.boundaries.v1
+  --fail            boundaries: exit 2 when any violation is present
   --deterministic   ask and comment: do not call a model (ask default)
   --ai              ask and comment: use the configured model when AI is enabled
   --port <n>        app: listen port (default 8787)
@@ -516,6 +555,8 @@ Examples:
   repolens ask --json "where is parse"
   repolens cross-repo ../api ../web
   repolens cross-repo --json ../api ../web
+  repolens boundaries
+  repolens boundaries --json --fail
   repolens app --manifest
   repolens app --port 8787
   repolens --version

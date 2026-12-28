@@ -64,6 +64,7 @@ from patterns    stack patterns      with insights       + Confluence pages
 - The system map matches files to modules without treating a dotted directory name (`.Contracts`) as a file extension. Import totals are counts of imports, and the module count is separate
 - MCP tools on a repository with no `.repolens.yml` use the same language detection as `repolens demo` and `repolens ask`
 - `repolens cross-repo` and MCP `analyze_cross_repo` scan two or more local repositories and report only relationships found in manifests and graphs. See [CROSS_REPO.md](CROSS_REPO.md)
+- `repolens boundaries` and MCP `validate_boundaries` check declared import layers and sensitive paths against the same dependency graph. See [BOUNDARIES.md](BOUNDARIES.md)
 
 **Render Phase:**
 - Groups files into modules based on `module_roots`. A file directly under a root belongs to the root, so a flat `src/` is one module
@@ -133,6 +134,7 @@ repolens/
 │   ├── cli.js               # Command orchestration + banner
 │   ├── ask/                 # Grounded Q&A (repolens ask, MCP ask, comment lines)
 │   ├── cross-repo/          # Cross-repository analysis (CLI and MCP)
+│   ├── boundaries/          # Declared import boundary checks (CLI and MCP)
 │   ├── mcp/                 # MCP tools and stdio server
 │   │   ├── server.js
 │   │   ├── tools.js

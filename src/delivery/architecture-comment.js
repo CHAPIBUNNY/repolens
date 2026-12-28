@@ -14,6 +14,9 @@ import {
   isArchitectureComment,
 } from "./comment-constants.js";
 import { maybeAppendWhyItMatters } from "../ask/comment-explain.js";
+import { loadConfig } from "../core/config.js";
+import { boundariesConfigured, validateBoundaries } from "../boundaries/validate.js";
+import { renderBoundariesCommentSection } from "../boundaries/render.js";
 
 const SHA = /^[0-9a-f]{40}$/i;
 
@@ -256,6 +259,7 @@ export function renderArchitectureComment(report) {
     }
   }
   lines.push("");
+  lines.push(...renderBoundariesCommentSection(report.boundaries));
   lines.push(COMMENT_FOOTER);
   const body = lines.join("\n");
   if (body.length <= 60000) return body;
@@ -271,6 +275,7 @@ export async function compareArchitecture(repo, base, head) {
   const headScore = await scoreRef(repo, head);
   const deps = diffGraphs(baseScore.depGraph, headScore.depGraph, changed);
   const hotspots = newHotspots(baseScore.health, headScore.health);
+  const boundaries = await boundariesOnHead(repo, head);
   return {
     base,
     head,
@@ -279,7 +284,30 @@ export async function compareArchitecture(repo, base, head) {
     headScore,
     deps,
     hotspots,
+    boundaries,
   };
+}
+
+async function boundariesOnHead(repo, head) {
+  try {
+    return await withGitWorktree(repo, head, async (dir) => {
+      const configPath = path.join(dir, ".repolens.yml");
+      try {
+        await fs.access(configPath);
+      } catch {
+        return { configured: false, violations: [], violationCount: 0 };
+      }
+      const cfg = await loadConfig(configPath);
+      if (!boundariesConfigured(cfg)) {
+        return { configured: false, violations: [], violationCount: 0 };
+      }
+      const { validateRepositoryBoundaries } = await import("../boundaries/validate.js");
+      const { report } = await validateRepositoryBoundaries(dir, cfg);
+      return report;
+    });
+  } catch {
+    return { configured: false, violations: [], violationCount: 0 };
+  }
 }
 
 export function isForkPullRequest(event) {

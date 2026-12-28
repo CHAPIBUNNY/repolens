@@ -3,7 +3,16 @@
 This document tracks known issues, limitations, and edge cases in RepoLens. We're committed to transparency about what works, what doesn't, and what we're working on.
 
 **Last Updated:** December 2026  
-**Version:** 1.21.0
+**Version:** 1.22.0
+
+## Hands-on accuracy (1.22.0)
+
+- A framework listed only in `devDependencies` is not a product framework. Test runners and build tools still come from development dependencies.
+- A Go (or other) repository with source files at the root keeps `.` as a module root even when a folder such as `doc/` also has sources.
+
+## Security boundary validation (1.22.0)
+
+- `repolens boundaries` checks declared import rules against the dependency graph. It does not prove a runtime call, and it does not analyze languages the import graph does not cover.
 
 ## Cross-repository analysis (1.21.0)
 

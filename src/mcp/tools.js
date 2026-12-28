@@ -22,6 +22,8 @@ import { answerQuestion, toAskContract } from "../ask/answer.js";
 import { askMode } from "../ask/run.js";
 import { analyzeCrossRepo } from "../cross-repo/analyze.js";
 import { renderCrossRepoJson, renderCrossRepoMarkdown } from "../cross-repo/render.js";
+import { validateRepositoryBoundaries } from "../boundaries/validate.js";
+import { renderBoundariesJson, renderBoundariesMarkdown } from "../boundaries/render.js";
 
 const MAX_TEXT = 80_000;
 
@@ -230,6 +232,21 @@ export async function analyzeCrossRepoTool(args = {}) {
   return text;
 }
 
+export async function validateBoundariesTool(args = {}) {
+  const root = projectRootFromArgs(args);
+  const format = args.format == null || args.format === "" ? "json" : String(args.format);
+  if (format !== "json" && format !== "markdown") {
+    throw new Error("format must be json or markdown");
+  }
+  const cfg = await prepareConfig(root, { deterministic: true });
+  const { report } = await runDeterministic(() => validateRepositoryBoundaries(root, cfg));
+  const text = format === "markdown" ? renderBoundariesMarkdown(report) : renderBoundariesJson(report);
+  if (format === "json" && text.length > MAX_TEXT) {
+    throw new Error(`boundaries JSON is ${text.length} characters, over the ${MAX_TEXT} character MCP limit`);
+  }
+  return text;
+}
+
 export async function generateDocs(args = {}) {
   const root = projectRootFromArgs(args);
   const deterministic = args.deterministic !== false;
@@ -261,6 +278,7 @@ const HANDLERS = {
   get_architecture_diff: getArchitectureDiff,
   ask: askAboutGraph,
   analyze_cross_repo: analyzeCrossRepoTool,
+  validate_boundaries: validateBoundariesTool,
   generate_docs: generateDocs,
 };
 

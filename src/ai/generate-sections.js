@@ -1704,6 +1704,9 @@ function getLayerResponsibility(type) {
     source: "The project's own source code",
     other: "General purpose functionality",
   };
+  if (/^tests?$|^specs?$|^__tests__$/.test(String(type || ""))) {
+    return "Automated tests and fixtures";
+  }
   return responsibilities[type] || "Supporting application functionality";
 }
 

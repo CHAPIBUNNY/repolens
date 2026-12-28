@@ -1,6 +1,6 @@
 # RepoLens — Onboarding Guide
 
-Complete step-by-step setup for RepoLens 1.21.0: publishers (Notion, Confluence, GitHub Wiki, Obsidian, Markdown), AI enhancement, Discord, Slack, and custom JSON webhooks, the MCP server, and CI/CD automation.
+Complete step-by-step setup for RepoLens 1.22.0: publishers (Notion, Confluence, GitHub Wiki, Obsidian, Markdown), AI enhancement, Discord, Slack, and custom JSON webhooks, the MCP server, and CI/CD automation.
 
 > **Quick start:** For a 60-second setup, see the [Quick Start](../README.md#quick-start) in the README.
 
@@ -492,7 +492,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
-      - uses: CHAPIBUNNY/repolens@v1.21.0
+      - uses: CHAPIBUNNY/repolens@v1.22.0
         with:
           command: publish
           config: .repolens.yml
@@ -500,7 +500,7 @@ jobs:
           pr-comment: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
 ```
 
-`command` accepts `publish`, `demo`, `doctor`, `comment`, and `badge`. Architecture comments and the code-health badge run from the action checkout on `v1.21.0`. The `v1.15.1` tag only runs the first three, via the published npm package.
+`command` accepts `publish`, `demo`, `doctor`, `comment`, and `badge`. Architecture comments and the code-health badge run from the action checkout on `v1.22.0`. The `v1.15.1` tag only runs the first three, via the published npm package.
 
 ```yaml
 name: RepoLens architecture comment
@@ -516,7 +516,7 @@ jobs:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           fetch-depth: 0
-      - uses: CHAPIBUNNY/repolens@v1.21.0
+      - uses: CHAPIBUNNY/repolens@v1.22.0
         with:
           command: comment
 ```
@@ -549,4 +549,5 @@ A GitHub App can post the same architecture diff as a check run without a workfl
 - [MCP server](MCP.md) — Cursor, Claude, and VS Code
 - [Ask](ASK.md): `repolens ask` and the JSON contract for editor hover text
 - [Cross-repo](CROSS_REPO.md): `repolens cross-repo` and MCP `analyze_cross_repo`
+- [Boundaries](BOUNDARIES.md): `repolens boundaries` and MCP `validate_boundaries`
 - [GitHub App](GITHUB_APP.md) — self-hosted webhook, manifest, and check run

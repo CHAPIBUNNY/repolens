@@ -2,13 +2,13 @@
 
 This document outlines the development path for RepoLens — what's shipped, what's next, and where we're headed.
 
-**Current Version:** 1.21.0  
+**Current Version:** 1.22.0  
 **npm Package:** `@chappibunny/repolens`  
 **Last Updated:** December 2026
 
 ---
 
-## What's Shipped (v0.1.0 → v1.21.0)
+## What's Shipped (v0.1.0 → v1.22.0)
 
 Everything below is live, tested, and available on npm.
 
@@ -164,6 +164,13 @@ Everything below is live, tested, and available on npm.
 - ✅ `server.json` for the MCP Registry (`io.github.CHAPIBUNNY/repolens`) and `smithery.yaml`
 - ✅ Composite GitHub Action **RepoLens Architecture Docs** (`action.yml`). Marketplace listing is a release checkbox
 - ✅ Docs by RepoLens badge on generated Markdown, on by default, `branding: false` to disable
+
+## v1.22.0: Security boundary validation (28 Dec 2026)
+
+- `repolens boundaries` checks declared layers and sensitive paths against the dependency graph and cites source file, imported target, and rule name
+- Optional `boundaries` in `.repolens.yml`. `--json` prints schema `repolens.boundaries.v1`. `--fail` exits 2 when a violation is present
+- MCP tool `validate_boundaries`, read-only, paths stay inside the workspace
+- `@sentry/node` 11.29.0. GitHub Actions: `softprops/action-gh-release` 3.1.1
 
 ## v1.21.0: Cross-repository architecture analysis (21 Dec 2026)
 
@@ -377,7 +384,7 @@ Planned in this order:
 3. [x] Slack notifications — opt-in incoming webhook (`SLACK_WEBHOOK_URL`, never logged, redacted in errors) on publish, architecture drift, and new cycles. `slack` in `.repolens.yml` chooses `notifyOn` and `events` (`publish`, `drift`, `cycles`). Shipped in 1.19.0
 4. [x] Custom webhook support. Opt-in JSON POST (`REPOLENS_WEBHOOK_URL` or comma-separated `REPOLENS_WEBHOOK_URLS`, never logged, redacted in errors) on publish, architecture drift, and new cycles. `webhooks` in `.repolens.yml` chooses `notifyOn` and `events` (`publish`, `drift`, `cycles`), plus `timeoutMs` (1000 to 30000, default 10000) and `retries` (0 to 3, default 2). Optional HMAC-SHA256 in `X-Repolens-Signature-256` from `REPOLENS_OUTBOUND_WEBHOOK_SECRET` (not the GitHub App's `REPOLENS_WEBHOOK_SECRET`). Payload schema `repolens.webhook.v1`. Shipped in 1.20.0
 5. [x] Cross-repository architecture analysis. Scans two or more local repositories and reports relationships from parsed manifests and graphs only: shared package names, local workspace or path references between the scanned repositories, overlapping external dependencies and tech stacks, and aggregated module, health, and cycle metrics with file citations. `repolens cross-repo <paths...>` prints a Markdown summary. `--json` prints schema `repolens.cross-repo.v1`. With no paths, `cross_repo.repositories` in `.repolens.yml` is used. MCP tool `analyze_cross_repo` runs the same engine and keeps every path inside the workspace. Shipped in 1.21.0
-6. [ ] Security boundary validation
+6. [x] Security boundary validation. Users declare layers or module groups with allowed or forbidden import directions, and sensitive paths such as secrets, auth, or crypto modules that only listed modules may import. `repolens boundaries` checks those rules against the existing dependency graph for JavaScript, TypeScript, Python, Go, Java, and C#, and cites the source file, the imported target, and the rule name. `--json` prints schema `repolens.boundaries.v1`. `--fail` exits 2 for CI. When no boundaries are configured, the command stays quiet. Violations also appear on the Security Hotspots document and the pull request architecture comment. MCP tool `validate_boundaries` runs the same engine and keeps paths inside the workspace. Shipped in 1.22.0
 7. [ ] Interactive HTML documentation output
 8. [ ] Architecture decision records (ADR) generation
 9. [ ] Hardening, fixing, and upgrading routines (ongoing maintenance once roadmap items 1 through 8 are reached)

@@ -53,6 +53,7 @@ describe("cli", () => {
     expect(stdout).toContain("feedback");
     expect(stdout).toContain("mcp");
     expect(stdout).toContain("cross-repo");
+    expect(stdout).toContain("boundaries");
     expect(stdout).toContain("version");
     expect(stdout).toContain("--quick");  // Interactive is now the default
     expect(stdout).toContain("Exit codes:");

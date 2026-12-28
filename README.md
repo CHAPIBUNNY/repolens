@@ -19,7 +19,7 @@
 
 > Stable as of v1.0. [API guarantees](docs/STABILITY.md) · [Security hardened](SECURITY.md) · version from [`package.json`](package.json)
 
-RepoLens scans a repository with local static analysis and writes architecture docs: modules, routes, a dependency graph, and code health. It stays on your machine: deterministic, zero LLM tokens, no API keys, plus 8 MCP tools for Cursor, Claude, and VS Code.
+RepoLens scans a repository with local static analysis and writes architecture docs: modules, routes, a dependency graph, and code health. It stays on your machine: deterministic, zero LLM tokens, no API keys, plus 9 MCP tools for Cursor, Claude, and VS Code.
 
 ![RepoLens setup on Express: init, publish, and ask](assets/terminal-setup.gif)
 
@@ -47,9 +47,10 @@ Publisher credentials, CI, and upgrades from v0.3.0 are in [ONBOARDING.md](docs/
 | 17 documents | Stakeholder summary through engineer catalogs. Route Map and GraphQL Schema skip when empty |
 | `repolens ask` | Follow-up answers cited from the same graph. Deterministic by default |
 | Publishers | Markdown, Notion, Confluence, GitHub Wiki, and Obsidian |
-| Agents | MCP server with `get_system_overview`, `list_modules`, `get_api_surface`, `get_dependency_graph`, `get_architecture_diff`, `ask`, `analyze_cross_repo`, and `generate_docs` |
+| Agents | MCP server with `get_system_overview`, `list_modules`, `get_api_surface`, `get_dependency_graph`, `get_architecture_diff`, `ask`, `analyze_cross_repo`, `validate_boundaries`, and `generate_docs` |
 | CI | GitHub Action, sticky architecture comments, and a code-health badge |
 | Cross-repo | `repolens cross-repo` compares local repositories from parsed manifests and graphs |
+| Boundaries | `repolens boundaries` checks declared import rules against the dependency graph |
 
 Import graphs and health scores cover JavaScript, TypeScript, Python, Go, Java, and C#. Other detected languages still get a module map. Details: [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -91,10 +92,10 @@ Client configs, Cline, and the stale-npx note are in [MCP.md](docs/MCP.md). Agen
 
 ## GitHub Action
 
-`action.yml` is the composite action **RepoLens Architecture Docs**. Pin `v1.21.0` after that tag and `@chappibunny/repolens@1.21.0` exist.
+`action.yml` is the composite action **RepoLens Architecture Docs**. Pin `v1.22.0` after that tag and `@chappibunny/repolens@1.22.0` exist.
 
 ```yaml
-- uses: CHAPIBUNNY/repolens@v1.21.0
+- uses: CHAPIBUNNY/repolens@v1.22.0
   with:
     command: publish
     config: .repolens.yml
@@ -129,6 +130,7 @@ Telemetry is opt-in and off by default. `repolens ask` stays local unless you pa
 | [Ask](docs/ASK.md) | `repolens ask`, JSON contract, opt-in comment lines |
 | [MCP](docs/MCP.md) | stdio server for Cursor, Claude, VS Code, and Cline |
 | [Cross-repo](docs/CROSS_REPO.md) | `repolens cross-repo` and MCP `analyze_cross_repo` |
+| [Boundaries](docs/BOUNDARIES.md) | `repolens boundaries` and MCP `validate_boundaries` |
 | [Webhooks](docs/WEBHOOKS.md) | Opt-in JSON POST notifications |
 | [GitHub App](docs/GITHUB_APP.md) | Self-host the webhook, manifest, check run |
 | [Architecture](docs/ARCHITECTURE.md) | Pipeline, languages, document types |
