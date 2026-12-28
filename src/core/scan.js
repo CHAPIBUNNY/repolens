@@ -100,13 +100,180 @@ function tanStackPath(path) {
   return "/" + parts.map((part) => part === "$" ? "*" : part.replace(/^\$/, ":")).join("/");
 }
 
+function isHtmlSpace(ch) {
+  return ch === " " || ch === "\t" || ch === "\n" || ch === "\r" || ch === "\f";
+}
+
+function isHtmlTagNameChar(ch) {
+  if (!ch) return false;
+  const code = ch.charCodeAt(0);
+  return (code >= 65 && code <= 90)
+    || (code >= 97 && code <= 122)
+    || (code >= 48 && code <= 57)
+    || ch === "-"
+    || ch === "_"
+    || ch === ":";
+}
+
+function htmlTagNameEquals(src, start, name) {
+  const end = start + name.length;
+  if (end > src.length) return false;
+  for (let i = 0; i < name.length; i += 1) {
+    const code = src.charCodeAt(start + i);
+    const lower = code >= 65 && code <= 90 ? code + 32 : code;
+    if (lower !== name.charCodeAt(i)) return false;
+  }
+  return !isHtmlTagNameChar(src[end]);
+}
+
+function skipHtmlSpace(src, index) {
+  let i = index;
+  while (i < src.length && isHtmlSpace(src[i])) i += 1;
+  return i;
+}
+
+// Walk attributes until the tag closer. Quoted values may contain `>`.
+function skipHtmlTag(src, index) {
+  let i = index;
+  let quote = "";
+  while (i < src.length) {
+    const ch = src[i];
+    if (quote) {
+      if (ch === quote) quote = "";
+      i += 1;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      i += 1;
+      continue;
+    }
+    if (ch === ">") return { end: i + 1, closed: true, selfClosing: src[i - 1] === "/" };
+    i += 1;
+  }
+  return { end: src.length, closed: false, selfClosing: false };
+}
+
+function readHtmlOpenTag(src, index) {
+  if (src[index] !== "<" || src[index + 1] === "/" || src[index + 1] === "!" || src[index + 1] === "?") {
+    return null;
+  }
+  const nameStart = index + 1;
+  if (!isHtmlTagNameChar(src[nameStart])) return null;
+  let nameEnd = nameStart + 1;
+  while (nameEnd < src.length && isHtmlTagNameChar(src[nameEnd])) nameEnd += 1;
+  const tag = skipHtmlTag(src, nameEnd);
+  if (!tag.closed) return null;
+  return {
+    name: src.slice(nameStart, nameEnd).toLowerCase(),
+    contentStart: tag.end,
+    selfClosing: tag.selfClosing,
+  };
+}
+
+// HTML end tags may include whitespace or junk before `>`, for example `</script >`.
+function findHtmlCloseTag(src, from, name) {
+  let i = from;
+  while (i < src.length) {
+    const start = src.indexOf("</", i);
+    if (start === -1) return null;
+    const nameStart = skipHtmlSpace(src, start + 2);
+    if (htmlTagNameEquals(src, nameStart, name)) {
+      const tag = skipHtmlTag(src, nameStart + name.length);
+      if (tag.closed) return { contentEnd: start, next: tag.end };
+    }
+    i = start + 2;
+  }
+  return null;
+}
+
+function skipHtmlComment(src, index) {
+  if (!src.startsWith("<!--", index)) return index;
+  const end = src.indexOf("-->", index + 4);
+  return end === -1 ? src.length : end + 3;
+}
+
+function skipNestedHtmlBlock(src, from, name) {
+  let depth = 1;
+  let i = from;
+  while (i < src.length && depth > 0) {
+    const nextOpen = src.indexOf("<", i);
+    if (nextOpen === -1) return src.length;
+    if (src.startsWith("<!--", nextOpen)) {
+      i = skipHtmlComment(src, nextOpen);
+      continue;
+    }
+    if (src[nextOpen + 1] === "/") {
+      const nameStart = skipHtmlSpace(src, nextOpen + 2);
+      if (htmlTagNameEquals(src, nameStart, name)) {
+        const tag = skipHtmlTag(src, nameStart + name.length);
+        if (tag.closed) {
+          depth -= 1;
+          i = tag.end;
+          continue;
+        }
+      }
+      i = nextOpen + 2;
+      continue;
+    }
+    const open = readHtmlOpenTag(src, nextOpen);
+    if (open && open.name === name && !open.selfClosing) {
+      depth += 1;
+      i = open.contentStart;
+      continue;
+    }
+    i = nextOpen + 1;
+  }
+  return i;
+}
+
+/**
+ * Script bodies from a Vue SFC. Template and style blocks are skipped so
+ * examples there are not treated as route source. The walk is linear and does
+ * not use an HTML tag regex (CodeQL js/bad-tag-filter).
+ */
+export function extractVueScriptBlocks(content) {
+  const src = String(content || "");
+  const blocks = [];
+  let i = 0;
+  while (i < src.length) {
+    const start = src.indexOf("<", i);
+    if (start === -1) break;
+    if (src.startsWith("<!--", start)) {
+      i = skipHtmlComment(src, start);
+      continue;
+    }
+    const open = readHtmlOpenTag(src, start);
+    if (!open) {
+      i = start + 1;
+      continue;
+    }
+    if (open.selfClosing) {
+      i = open.contentStart;
+      continue;
+    }
+    if (open.name === "script") {
+      const close = findHtmlCloseTag(src, open.contentStart, "script");
+      if (!close) break;
+      blocks.push(src.slice(open.contentStart, close.contentEnd));
+      i = close.next;
+      continue;
+    }
+    if (open.name === "template" || open.name === "style") {
+      i = skipNestedHtmlBlock(src, open.contentStart, open.name);
+      continue;
+    }
+    i = open.contentStart;
+  }
+  return blocks;
+}
+
 function extractTanStackRoutes(content, file) {
   if (!content.includes("@tanstack/") || /(^|\/)routeTree\.gen\.[jt]sx?$/.test(norm(file))) return [];
 
   // Vue templates and styles can contain examples that look like calls.
   if (file.endsWith(".vue")) {
-    const scripts = content.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi);
-    content = Array.from(scripts, (match) => match[1]).join("\n");
+    content = extractVueScriptBlocks(content).join("\n");
   }
   const factories = new Map();
   for (const entry of extractJsImports(content)) {
