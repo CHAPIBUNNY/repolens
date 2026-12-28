@@ -2,6 +2,16 @@
 
 All notable changes to RepoLens will be documented in this file.
 
+## Unreleased
+
+### Import graph
+
+- Build an import graph for Rust. `mod` declarations and `use` paths through `crate::`, `self::`, `super::`, and workspace member crates link `.rs` files, and coverage notices list Rust as analyzed (#94).
+
+### Route Map
+
+- Show TanStack Router file routes and their source files for React, Solid and Vue. Pathless layouts are omitted from URLs, `$id` is shown as `:id`, and a splat as `*`.
+
 ## 1.22.0 (2026-12-28)
 
 Security boundary validation, dependency updates, and a docs pass. `configVersion` stays 1. `ask --json` is still `{question, answer, citations, mode}`.
@@ -19,10 +29,6 @@ Security boundary validation, dependency updates, and a docs pass. `configVersio
 
 - `@sentry/node` 11.29.0 (optional).
 - GitHub Actions: `softprops/action-gh-release` 3.1.1.
-
-### Route Map
-
-- Show TanStack Router file routes and their source files for React, Solid and Vue. Pathless layouts are omitted from URLs, `$id` is shown as `:id`, and a splat as `*`.
 
 ### Fixes
 
