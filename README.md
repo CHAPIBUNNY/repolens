@@ -92,10 +92,10 @@ Client configs, Cline, and the stale-npx note are in [MCP.md](docs/MCP.md). Agen
 
 ## GitHub Action
 
-`action.yml` is the composite action **RepoLens Architecture Docs**. Pin `v1.22.0` after that tag and `@chappibunny/repolens@1.22.0` exist.
+`action.yml` is the composite action **RepoLens Architecture Docs**. Pin `v1.22.1` after that tag and `@chappibunny/repolens@1.22.1` exist.
 
 ```yaml
-- uses: CHAPIBUNNY/repolens@v1.22.0
+- uses: CHAPIBUNNY/repolens@v1.22.1
   with:
     command: publish
     config: .repolens.yml

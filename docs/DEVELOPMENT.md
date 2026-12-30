@@ -51,7 +51,7 @@ The scorecard covers five dimensions: structural completeness, citation and path
 Simulates the full user installation experience:
 
 ```bash
-# Pack the tarball. The filename follows package.json (1.22.0 → chappibunny-repolens-1.22.0.tgz).
+# Pack the tarball. The filename follows package.json (1.22.1 → chappibunny-repolens-1.22.1.tgz).
 npm pack
 
 # Install globally from that tarball

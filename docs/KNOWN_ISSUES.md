@@ -3,7 +3,13 @@
 This document tracks known issues, limitations, and edge cases in RepoLens. We're committed to transparency about what works, what doesn't, and what we're working on.
 
 **Last Updated:** December 2026  
-**Version:** 1.22.0
+**Version:** 1.22.1
+
+## Gap test 30 Dec 2026 (fixed in 1.22.1)
+
+- `ask` on a partially analyzed language names the gap. It does not say there are no cycles or hubs for files the graph did not read.
+- A project folder named `Identity.API` keeps `.API`. A C# API module is not told HTTP routes were looked for and missed.
+- Graph health is not scored when analyzed product files are below the badge share.
 
 ## Hands-on accuracy (1.22.0)
 

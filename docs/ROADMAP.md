@@ -2,13 +2,13 @@
 
 This document outlines the development path for RepoLens — what's shipped, what's next, and where we're headed.
 
-**Current Version:** 1.22.0  
+**Current Version:** 1.22.1  
 **npm Package:** `@chappibunny/repolens`  
 **Last Updated:** December 2026
 
 ---
 
-## What's Shipped (v0.1.0 → v1.22.0)
+## What's Shipped (v0.1.0 → v1.22.1)
 
 Everything below is live, tested, and available on npm.
 
@@ -164,6 +164,13 @@ Everything below is live, tested, and available on npm.
 - ✅ `server.json` for the MCP Registry (`io.github.CHAPIBUNNY/repolens`) and `smithery.yaml`
 - ✅ Composite GitHub Action **RepoLens Architecture Docs** (`action.yml`). Marketplace listing is a release checkbox
 - ✅ Docs by RepoLens badge on generated Markdown, on by default, `branding: false` to disable
+
+## v1.22.1: Rust graph, TanStack routes, and gap-test honesty (30 Dec 2026)
+
+- Rust import graph from `mod` declarations and `use` paths through `crate::`, `self::`, `super::`, and workspace crates
+- TanStack Router file routes in the Route Map for React, Solid, and Vue
+- Vue script extraction uses a linear scan
+- Gap-test honesty fixes for partial language coverage, `.API` project names, and Kotlin scan labels
 
 ## v1.22.0: Security boundary validation (28 Dec 2026)
 
