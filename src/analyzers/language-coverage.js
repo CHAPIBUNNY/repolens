@@ -10,6 +10,8 @@ import { isNonProductPath } from "../utils/path-roles.js";
 
 export const ANALYZED_LANGUAGES_TEXT = "JavaScript/TypeScript, Python, Go, Rust, Java, and C#";
 export const ANALYZED_LANGUAGES_OR_TEXT = "JavaScript/TypeScript, Python, Go, Rust, Java, or C#";
+// Import graphs include Rust. Code health still scores the languages with a complexity reader.
+export const HEALTH_LANGUAGES_TEXT = "JavaScript/TypeScript, Python, Go, Java, and C#";
 
 const ANALYZED_EXTENSIONS = new Set([".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".py", ".pyw", ".go", ".rs", ".java", ".cs"]);
 
@@ -201,16 +203,21 @@ function verbFor(coverage) {
  * `what` is "import analysis" or "code health".
  * Returns [] for full coverage or when there is nothing to say.
  */
+function languagesFor(what) {
+  return what === "code health" ? HEALTH_LANGUAGES_TEXT : ANALYZED_LANGUAGES_TEXT;
+}
+
 export function coverageNotice(coverage, what) {
   if (!coverage) return [];
   const langs = describeUnanalyzedLanguages(coverage);
+  const covered = languagesFor(what);
   if (coverage.status === "unsupported") {
     const n = (coverage.analyzedFiles || 0) + (coverage.vendoredAnalyzedFiles || 0);
     const incidental = n > 0
       ? ` ${n === 1 ? "One file" : `${n} files`} in a supported language ${n === 1 ? "was" : "were"} found only in docs, tests, tooling, examples, or vendored directories, so ${n === 1 ? "it was" : "they were"} not ${what === "code health" ? "scored" : "graphed"} as if ${n === 1 ? "it were" : "they were"} the codebase.`
       : "";
     return [
-      `> ${langs} ${verbFor(coverage)} not supported for ${what} yet. RepoLens ${what === "code health" ? "scores" : "builds import graphs for"} ${ANALYZED_LANGUAGES_TEXT} only.`,
+      `> ${langs} ${verbFor(coverage)} not supported for ${what} yet. RepoLens ${what === "code health" ? "scores" : "builds import graphs for"} ${covered} only.`,
       "",
       `Modules and file structure for this repository are still documented in the other pages. This is a language limitation, not a problem with your \`scan.include\` patterns.${incidental}`,
       "",
@@ -219,7 +226,7 @@ export function coverageNotice(coverage, what) {
   if (coverage.status === "partial") {
     const pct = coverage.share != null ? Math.round(coverage.share * 100) : null;
     return [
-      `> **Partial coverage:** ${what} covers ${coverage.analyzedBase} of ${coverage.totalBase} ${coverage.productBased ? "product " : ""}source files${pct != null ? ` (${pct}%)` : ""}, the ${ANALYZED_LANGUAGES_TEXT} ones. ${langs} ${verbFor(coverage)} not analyzed, so results below say nothing about ${coverage.unanalyzedLanguages.length > 1 ? "those languages" : "that language"}.`,
+      `> **Partial coverage:** ${what} covers ${coverage.analyzedBase} of ${coverage.totalBase} ${coverage.productBased ? "product " : ""}source files${pct != null ? ` (${pct}%)` : ""}, the ${covered} ones. ${langs} ${verbFor(coverage)} not analyzed, so results below say nothing about ${coverage.unanalyzedLanguages.length > 1 ? "those languages" : "that language"}.`,
       "",
     ];
   }
@@ -231,7 +238,7 @@ export function coverageLine(coverage, what) {
   if (!coverage || (coverage.status !== "unsupported" && coverage.status !== "partial")) return "";
   const langs = describeUnanalyzedLanguages(coverage);
   if (coverage.status === "unsupported") {
-    return `${langs} ${verbFor(coverage)} not supported for ${what} yet (${ANALYZED_LANGUAGES_TEXT} only).`;
+    return `${langs} ${verbFor(coverage)} not supported for ${what} yet (${languagesFor(what)} only).`;
   }
-  return `${what} covers ${ANALYZED_LANGUAGES_TEXT} only; ${langs} ${verbFor(coverage)} not analyzed.`;
+  return `${what} covers ${languagesFor(what)} only; ${langs} ${verbFor(coverage)} not analyzed.`;
 }

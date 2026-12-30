@@ -6,11 +6,12 @@
 
 | Coverage | Languages |
 |---|---|
-| Import graph and code health | JavaScript, TypeScript, Python, Go, Java, C# |
-| Module and file map (no import graph yet) | Rust, Ruby, PHP, C, C++, Swift, Kotlin, Scala |
+| Import graph | JavaScript, TypeScript, Python, Go, Rust, Java, C# |
+| Code health | JavaScript, TypeScript, Python, Go, Java, C# |
+| Module and file map (no import graph yet) | Ruby, PHP, C, C++, Swift, Kotlin, Scala |
 | Detected when those files are in the scan | Shell, SQL |
 
-For Rust, Ruby, PHP, C, C++, Swift, Kotlin, and Scala, the dependency graph and code health pages say the language is not supported yet. A score is printed only for JavaScript, TypeScript, Python, Go, Java, and C#. Framework and test-tool detection reads workspace packages and uv workspace members, as well as the root manifest: Django, FastAPI, Flask, Gin, Echo, Fiber, Actix, Rocket, React, Next.js, Vue, Angular, Express, NestJS, and Svelte.
+For Ruby, PHP, C, C++, Swift, Kotlin, and Scala, the dependency graph and code health pages say the language is not supported yet. Rust gets an import graph. A health score is printed only for JavaScript, TypeScript, Python, Go, Java, and C#. Framework and test-tool detection reads workspace packages and uv workspace members, as well as the root manifest: Django, FastAPI, Flask, Gin, Echo, Fiber, Actix, Rocket, React, Next.js, Vue, Angular, Express, NestJS, and Svelte.
 
 ## Documents
 

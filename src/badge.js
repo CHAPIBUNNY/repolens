@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { analyzeComplexity, computeCodeHealth } from "./analyzers/complexity-analyzer.js";
 import { analyzeDependencyGraph } from "./analyzers/dependency-graph.js";
-import { ANALYZED_LANGUAGES_OR_TEXT, ANALYZED_LANGUAGES_TEXT, badgeCoverageOk, coverageLine } from "./analyzers/language-coverage.js";
+import { ANALYZED_LANGUAGES_OR_TEXT, HEALTH_LANGUAGES_TEXT, badgeCoverageOk, coverageLine } from "./analyzers/language-coverage.js";
 import { analyzeJSDoc } from "./analyzers/jsdoc-analyzer.js";
 import { analyzeSecurityPatterns } from "./analyzers/security-patterns.js";
 import { GALLERY_URL, REPO_URL } from "./delivery/comment-constants.js";
@@ -105,11 +105,19 @@ export function badgeMarkdown({
 
 export function compactHealth(health) {
   const files = health?.stats?.totalFiles || 0;
+  const coverage = health?.coverage
+    ? {
+      status: health.coverage.status || null,
+      analyzedBase: health.coverage.analyzedBase || 0,
+      totalBase: health.coverage.totalBase || 0,
+    }
+    : null;
   if (!files) {
     return {
       score: null,
       files: 0,
       summary: health?.summary || "No source files analyzed.",
+      coverage,
       grades: health?.stats?.gradeDistribution || null,
       hotspots: [],
     };
@@ -118,6 +126,7 @@ export function compactHealth(health) {
     score: health.stats.avgScore,
     files,
     summary: health.summary,
+    coverage,
     grades: health.stats.gradeDistribution,
     hotspots: (health.hotspots || []).slice(0, 12).map((item) => ({
       file: item.file,
@@ -283,7 +292,7 @@ export async function runBadgeCli({
   }
   if (!total) {
     console.error("No source files analyzed.");
-    console.error(`Code health covers ${ANALYZED_LANGUAGES_TEXT}. Empty documentation was not scored.`);
+    console.error(`Code health covers ${HEALTH_LANGUAGES_TEXT}. Empty documentation was not scored.`);
     return 2;
   }
   const endpoint = shieldsEndpoint({ score: scored.health.stats.avgScore, label });

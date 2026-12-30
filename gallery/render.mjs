@@ -2,6 +2,8 @@
 // Badge JSON and SVG come from the same helpers as `repolens badge`.
 
 import { badgeMarkdown, badgeSvg, shieldsEndpoint } from "../src/badge.js";
+import { HEALTH_LANGUAGES_TEXT } from "../src/analyzers/language-coverage.js";
+import { DOCS_BADGE_MARKER } from "../src/docs/branding.js";
 import { GALLERY_URL, REPO_URL } from "../src/delivery/comment-constants.js";
 
 const CTA_COMMAND = "npx @chappibunny/repolens demo";
@@ -59,17 +61,42 @@ function safeUrl(href, docs) {
   return null;
 }
 
+function stripHtmlComments(text) {
+  return String(text || "").replace(/<!--[\s\S]*?-->/g, "");
+}
+
+function imageHtml(alt, src, docs) {
+  const href = safeUrl(src, docs);
+  if (!href) return escapeHtml(alt || "");
+  return `<img src="${escapeAttr(href)}" alt="${escapeAttr(alt || "")}">`;
+}
+
 function inline(raw, docs) {
-  const re = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\[[^\]]+\]\([^)\s]+\))|(\*[^*\n]+\*)/g;
+  const source = stripHtmlComments(raw);
+  const re = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\[!\[([^\]]*)\]\(([^)\s]+)\)\]\(([^)\s]+)\))|(!\[([^\]]*)\]\(([^)\s]+)\))|(\[([^\]]+)\]\(([^)\s]+)\))|(\*[^*\n]+\*)/g;
   let html = "";
   let last = 0;
-  for (const match of raw.matchAll(re)) {
-    if (match.index > last) html += escapeHtml(raw.slice(last, match.index));
+  for (const match of source.matchAll(re)) {
+    if (match.index > last) html += escapeHtml(source.slice(last, match.index));
     const token = match[0];
     if (token.startsWith("`")) {
       html += `<code>${escapeHtml(token.slice(1, -1))}</code>`;
     } else if (token.startsWith("**")) {
       html += `<strong>${escapeHtml(token.slice(2, -2))}</strong>`;
+    } else if (token.startsWith("[![")) {
+      const parts = /^\[!\[([^\]]*)\]\(([^)\s]+)\)\]\(([^)\s]+)\)$/.exec(token);
+      const src = parts && safeUrl(parts[2], docs);
+      const href = parts && safeUrl(parts[3], docs);
+      if (src && href) {
+        html += `<a href="${escapeAttr(href)}"><img src="${escapeAttr(src)}" alt="${escapeAttr(parts[1])}"></a>`;
+      } else if (src) {
+        html += `<img src="${escapeAttr(src)}" alt="${escapeAttr(parts[1])}">`;
+      } else {
+        html += escapeHtml(parts ? parts[1] : token);
+      }
+    } else if (token.startsWith("![")) {
+      const parts = /^!\[([^\]]*)\]\(([^)\s]+)\)$/.exec(token);
+      html += parts ? imageHtml(parts[1], parts[2], docs) : escapeHtml(token);
     } else if (token.startsWith("[")) {
       const parts = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(token);
       const href = parts && safeUrl(parts[2], docs);
@@ -81,7 +108,7 @@ function inline(raw, docs) {
     }
     last = match.index + token.length;
   }
-  if (last < raw.length) html += escapeHtml(raw.slice(last));
+  if (last < source.length) html += escapeHtml(source.slice(last));
   return html;
 }
 
@@ -222,7 +249,7 @@ export function renderMarkdown(markdown, { docs = [], idPrefix = "" } = {}) {
       continue;
     }
 
-    if (trimmed === "") {
+    if (trimmed === "" || /^<!--[\s\S]*-->$/.test(trimmed)) {
       i += 1;
       continue;
     }
@@ -232,7 +259,8 @@ export function renderMarkdown(markdown, { docs = [], idPrefix = "" } = {}) {
       para.push(lines[i].trim());
       i += 1;
     }
-    out.push(`<p>${inline(para.join(" "), docs)}</p>`);
+    const rendered = inline(para.join(" "), docs).trim();
+    if (rendered) out.push(`<p>${rendered}</p>`);
   }
 
   return out.join("\n");
@@ -244,6 +272,26 @@ function stripLeadingTitle(markdown) {
   while (i < lines.length && lines[i].trim() === "") i += 1;
   if (/^#\s+/.test(lines[i] || "")) lines.splice(i, 1);
   return lines.join("\n");
+}
+
+export function stripDocsBadge(markdown) {
+  const text = String(markdown || "");
+  const idx = text.lastIndexOf(DOCS_BADGE_MARKER);
+  if (idx === -1) return text;
+  return `${text.slice(0, idx).trimEnd()}\n`;
+}
+
+export function scoreReason(page) {
+  const health = page?.stats?.health || {};
+  if (health.score != null) return "";
+  const summary = String(health.summary || "").trim();
+  if (summary && summary !== "No source files analyzed.") return summary;
+  const language = page?.language || "This language";
+  return `Not scored: code health covers ${HEALTH_LANGUAGES_TEXT} only. ${language} is not scored in this snapshot.`;
+}
+
+function docsBadgeHtml() {
+  return `<p class="docs-badge"><a href="${LINKS.github}"><img src="https://img.shields.io/badge/Docs%20by-RepoLens-0B5FFF" alt="Docs by RepoLens" height="20"></a> · <a href="${LINKS.gallery}">Examples</a></p>`;
 }
 
 function ctaBlock() {
@@ -358,9 +406,10 @@ export function renderIndex({ origin, basePath, generatedOn, version, pages, ski
   const sections = groups.map((group) => {
     const rows = group.pages.map((page) => {
       const score = page.stats?.health?.score;
+      const scoreHref = escapeAttr(sitePath(basePath, `${page.slug}/score/`));
       const scoreCell = score == null
-        ? "—"
-        : `<a href="${escapeAttr(sitePath(basePath, `${page.slug}/score/`))}">${escapeHtml(score)}</a>`;
+        ? `<a href="${scoreHref}">Not scored</a>`
+        : `<a href="${scoreHref}">${escapeHtml(score)}</a>`;
       return `<tr>
       <td data-label="Repository"><a class="repo-name" href="${escapeAttr(sitePath(basePath, `${page.slug}/`))}">${escapeHtml(page.name)}</a><span class="blurb">${escapeHtml(page.blurb)}</span><span class="row-links"><a href="${escapeAttr(sitePath(basePath, `${page.slug}/explained/`))}">Architecture explained</a></span></td>
       <td data-label="Language">${escapeHtml(page.language)}</td>
@@ -392,7 +441,7 @@ export function renderIndex({ origin, basePath, generatedOn, version, pages, ski
   }).join("\n");
 
   const skippedHtml = skipped.length
-    ? `<details><summary>Skipped this run (${skipped.length})</summary><ul>${skipped.map((item) => `<li><code>${escapeHtml(item.slug)}</code> — ${escapeHtml(item.reason)}</li>`).join("")}</ul></details>`
+    ? `<details><summary>Skipped this run (${skipped.length})</summary><ul>${skipped.map((item) => `<li><code>${escapeHtml(item.slug)}</code>: ${escapeHtml(item.reason)}</li>`).join("")}</ul></details>`
     : "";
 
   const title = "RepoLens gallery: architecture docs from real repositories";
@@ -402,6 +451,7 @@ export function renderIndex({ origin, basePath, generatedOn, version, pages, ski
     <p class="kicker">See it on real repos</p>
     <h1>Architecture docs, already written.</h1>
     <p class="lede">RepoLens scanned ${pages.length} of ${curatedCount} public repositories and wrote the same document set it writes for your code: modules, API surface, dependency graph, and the rest. Deterministic mode. No API keys.</p>
+    <p class="note">Code health scores ${escapeHtml(HEALTH_LANGUAGES_TEXT)}. Other languages still get architecture docs. The Score column says Not scored when this snapshot has no health number, and the score page says why.</p>
     ${ctaBlock()}
     ${mcpListing()}
     <nav class="lang-jump" aria-label="Languages">${jumps}</nav>
@@ -409,6 +459,7 @@ export function renderIndex({ origin, basePath, generatedOn, version, pages, ski
   ${sections}
 </main>
 <footer class="footer">
+  ${docsBadgeHtml()}
   <p>Generated ${escapeHtml(generatedOn)} by RepoLens ${escapeHtml(version)}. Test suites, vendored code, and build output are not scanned. Subset notes are on each page. Code excerpts stay under the upstream license.</p>
   ${skippedHtml}
   <p><a href="${LINKS.github}">RepoLens on GitHub</a> · <a href="${LINKS.npm}">npm</a> · <a href="${LINKS.mcprush}">MCP Rush</a> · <a href="${LINKS.vscode}">VS Code extension</a> · <a href="${escapeAttr(sitePath(basePath, "llms.txt"))}">llms.txt</a></p>
@@ -459,7 +510,7 @@ export function renderRepo(page, { origin, basePath, generatedOn, version }) {
   const toc = docs.map((doc) => `<li><a href="#${doc.anchor}">${escapeHtml(doc.title)}</a></li>`).join("");
   const sections = docs.map((doc) => {
     const audience = AUDIENCE[doc.audience] || doc.audience || "";
-    const body = renderMarkdown(stripLeadingTitle(doc.content), {
+    const body = renderMarkdown(stripLeadingTitle(stripDocsBadge(doc.content)), {
       docs,
       idPrefix: `${doc.anchor}-`,
     });
@@ -510,6 +561,7 @@ export function renderRepo(page, { origin, basePath, generatedOn, version }) {
   </article>
 </main>
 <footer class="footer">
+  ${docsBadgeHtml()}
   <p>Generated ${escapeHtml(generatedOn)} by RepoLens ${escapeHtml(version)} in deterministic mode. No API keys. Architecture notes on this page were produced from the public source of ${escapeHtml(page.owner + "/" + page.repo)} (${escapeHtml(page.license)}). Code excerpts remain under that project's license. RepoLens does not claim copyright over the upstream project.</p>
   <p><a href="${escapeAttr(sitePath(basePath, ""))}">All repositories</a> · <a href="${source}">Upstream source</a> · <a href="${LINKS.npm}">npm</a> · <a href="${LINKS.mcprush}">MCP Rush</a> · <a href="${LINKS.github}">RepoLens</a> · <a href="${LINKS.vscode}">VS Code extension</a></p>
 </footer>`;
@@ -611,11 +663,12 @@ export function renderExplained(page, { origin, basePath, generatedOn, version }
     : `<p>This scan did not name individual modules. The full document set still lists the structure RepoLens inferred.</p>`;
   const docs = (page.documents || []).slice(0, 20);
   const docList = docs.length
-    ? `<ul>${docs.map((doc) => `<li><a href="${escapeAttr(sitePath(basePath, `${page.slug}/`))}#${escapeAttr(String(doc.key || "").replace(/_/g, "-"))}">${escapeHtml(doc.title || doc.key)}</a>${doc.description ? ` — ${escapeHtml(doc.description)}` : ""}</li>`).join("")}</ul>`
+    ? `<ul>${docs.map((doc) => `<li><a href="${escapeAttr(sitePath(basePath, `${page.slug}/`))}#${escapeAttr(String(doc.key || "").replace(/_/g, "-"))}">${escapeHtml(doc.title || doc.key)}</a>${doc.description ? `: ${escapeHtml(doc.description)}` : ""}</li>`).join("")}</ul>`
     : "";
   const score = page.stats?.health?.score;
+  const reason = scoreReason(page);
   const scoreLine = score == null
-    ? `<p>Code health was not scored for this snapshot.</p>`
+    ? `<p>${escapeHtml(reason)}</p>`
     : `<p>Code health for this snapshot is <a href="${escapeAttr(sitePath(basePath, `${page.slug}/score/`))}">${escapeHtml(score)} / 100</a>.</p>`;
   const note = page.note ? `<p class="note">${escapeHtml(page.note)}</p>` : "";
 
@@ -642,6 +695,7 @@ export function renderExplained(page, { origin, basePath, generatedOn, version }
   </article>
 </main>
 <footer class="footer">
+  ${docsBadgeHtml()}
   <p>Generated ${escapeHtml(generatedOn)} by RepoLens ${escapeHtml(version)}. ${escapeHtml(page.name)} architecture explained from the public source of ${escapeHtml(page.owner + "/" + page.repo)} (${escapeHtml(page.license)}). RepoLens does not claim copyright over the upstream project.</p>
   <p><a href="${escapeAttr(sitePath(basePath, ""))}">All repositories</a> · <a href="${source}">Upstream source</a> · <a href="${LINKS.github}">RepoLens</a></p>
 </footer>`;
@@ -679,9 +733,13 @@ export function renderScore(page, { origin, basePath, generatedOn, version }) {
   const links = pageLinks(origin, basePath, page.slug);
   const health = page.stats?.health || { score: null, files: 0, hotspots: [], grades: null, summary: "" };
   const title = `${page.name} code health score`;
-  const scoreText = health.score == null ? "n/a" : String(health.score);
+  const scored = health.score != null;
+  const scoreText = scored ? String(health.score) : "Not scored";
+  const reason = scoreReason(page);
   const description = descriptionOf(
-    `${page.name} code health is ${scoreText} out of 100. Embed the RepoLens shields.io badge in a README. The badge links back to this page.`,
+    scored
+      ? `${page.name} code health is ${scoreText} out of 100. Embed the RepoLens shields.io badge in a README. The badge links back to this page.`
+      : `${page.name} was not scored. ${reason}`,
     `${page.name} code health score from RepoLens.`,
   );
   const snippet = badgeMarkdown({
@@ -712,10 +770,12 @@ export function renderScore(page, { origin, basePath, generatedOn, version }) {
   <article>
     <p class="kicker"><a href="${escapeAttr(sitePath(basePath, ""))}">Gallery</a> · <a href="${escapeAttr(sitePath(basePath, `${page.slug}/explained/`))}">Architecture explained</a> · <a href="${escapeAttr(sitePath(basePath, `${page.slug}/`))}">Documents</a></p>
     <h1>${escapeHtml(title)}</h1>
-    <p class="lede">The score is the average RepoLens code-health number for the files in this gallery scan. Higher is healthier. The badge below links back to this page.</p>
-    <p class="score-value">${escapeHtml(scoreText)}<span class="score-denom">/100</span></p>
-    <p>${escapeHtml(health.summary || "")}</p>
-    <h2>README badge</h2>
+    <p class="lede">${scored
+      ? "The score is the average RepoLens code-health number for the files in this gallery scan. Higher is healthier. The badge below links back to this page."
+      : "This snapshot has no code-health score. The architecture documents are still on the document page. The note below says why the score is missing."}</p>
+    <p class="score-value${scored ? "" : " score-missing"}">${escapeHtml(scoreText)}${scored ? `<span class="score-denom">/100</span>` : ""}</p>
+    <p>${escapeHtml(scored ? (health.summary || "") : reason)}</p>
+    ${scored ? `<h2>README badge</h2>
     <p>shields.io fetches the <a href="${escapeAttr(links.badgeJson)}">endpoint JSON</a>. The image uses <code>style=flat-square</code>.</p>
     <pre class="snippet"><code>${escapeHtml(snippet)}</code></pre>
     <p>The same score is also a square SVG at <a href="${escapeAttr(links.badgeSvg)}">badge.svg</a>:</p>
@@ -723,13 +783,14 @@ export function renderScore(page, { origin, basePath, generatedOn, version }) {
     <p><img src="${escapeAttr(sitePath(basePath, `${page.slug}/badge.svg`))}" alt="${escapeAttr(page.name)} code health"></p>
     ${gradeTable}
     <h2>Hotspots</h2>
-    ${hotspotTable}
+    ${hotspotTable}` : `<p>RepoLens still wrote the <a href="${escapeAttr(sitePath(basePath, `${page.slug}/`))}">architecture documents</a> for this repository.</p>`}
     ${ctaBlock()}
     <h2>Badge for any repository</h2>
     <p>Run <code>repolens badge --format all --out repolens-badge.json</code> and publish the JSON where shields.io can fetch it (GitHub Pages or a workflow artifact you host). The GitHub Action <code>command: badge</code> writes those files without publishing npm. Point <code>badge-url</code> at the public JSON URL.</p>
   </article>
 </main>
 <footer class="footer">
+  ${docsBadgeHtml()}
   <p>Generated ${escapeHtml(generatedOn)} by RepoLens ${escapeHtml(version)}. Score for ${escapeHtml(page.owner + "/" + page.repo)}.</p>
   <p><a href="${escapeAttr(sitePath(basePath, ""))}">All repositories</a> · <a href="${LINKS.github}">RepoLens</a></p>
 </footer>`;
@@ -801,6 +862,9 @@ export function selfTest() {
     "[bad](javascript:alert(1))",
     "",
     "[ok](https://example.com/docs)",
+    "",
+    "<!-- repolens:docs-badge -->",
+    "[![Docs by RepoLens](https://img.shields.io/badge/Docs%20by-RepoLens-0B5FFF)](https://github.com/CHAPIBUNNY/repolens) · [Examples](https://chapibunny.github.io/repolens/)",
   ].join("\n"), { docs, idPrefix: "t-" });
 
   const checks = [
@@ -813,6 +877,8 @@ export function selfTest() {
     ["drops javascript url", !html.includes("javascript:")],
     ["keeps https link", html.includes('href="https://example.com/docs"')],
     ["list", html.includes("<li>one</li>")],
+    ["hides html comment", !html.includes("repolens:docs-badge") && !html.includes("&lt;!--")],
+    ["renders linked badge image", html.includes('src="https://img.shields.io/badge/Docs%20by-RepoLens-0B5FFF"') && html.includes('alt="Docs by RepoLens"') && html.includes('href="https://github.com/CHAPIBUNNY/repolens"')],
   ];
 
   const sample = {
@@ -847,15 +913,36 @@ export function selfTest() {
       audience: "technical",
       description: "Map",
       filename: "01-system-map.md",
-      content: "# System map\n\nHello",
+      content: "# System map\n\nHello\n\n<!-- repolens:docs-badge -->\n[![Docs by RepoLens](https://img.shields.io/badge/Docs%20by-RepoLens-0B5FFF)](https://github.com/CHAPIBUNNY/repolens) · [Examples](https://chapibunny.github.io/repolens/)\n",
     }],
   };
+  const unscored = {
+    ...sample,
+    slug: "fmt",
+    name: "fmt",
+    owner: "fmtlib",
+    repo: "fmt",
+    language: "C++",
+    stats: {
+      ...sample.stats,
+      health: {
+        score: null,
+        files: 0,
+        summary: "Not scored: C/C++ (20 product files) is not supported for code health yet (JavaScript/TypeScript, Python, Go, Java, and C# only).",
+        grades: null,
+        hotspots: [],
+      },
+    },
+  };
   const opts = { origin: "https://example.com", basePath: "/repolens", generatedOn: "2026-01-01", version: "1.14.1" };
-  const index = renderIndex({ ...opts, pages: [sample], skipped: [], curatedCount: 1 });
+  const index = renderIndex({ ...opts, pages: [sample, unscored], skipped: [], curatedCount: 2 });
   const repo = renderRepo(sample, opts);
   const explained = renderExplained(sample, opts);
   const score = renderScore(sample, opts);
-  const pagesHtml = index + repo + explained + score;
+  const unscoredIndex = index;
+  const unscoredExplained = renderExplained(unscored, opts);
+  const unscoredScore = renderScore(unscored, opts);
+  const pagesHtml = index + repo + explained + score + unscoredExplained + unscoredScore;
   checks.push(
     ["app bar name", index.includes('class="appbar"') && index.includes(">RepoLens</span>") && repo.includes('class="appbar"')],
     ["dense repo table", index.includes('class="repo-list"') && index.includes(">Express</a>") && !index.includes('class="card"')],
@@ -870,6 +957,9 @@ export function selfTest() {
     ["mcprush badge on the index", index.includes(MCPRUSH_BADGE) && index.includes('alt="RepoLens MCP server"') && index.includes(LINKS.mcprush) && index.includes('class="mcp-listing"') && !index.includes('class="card"')],
     ["repo page links mcprush without the card", repo.includes(LINKS.mcprush) && !repo.includes(MCPRUSH_BADGE)],
     ["index score link", index.includes(`${sample.slug}/score/`) && index.includes(">88</a>")],
+    ["one docs badge on the repo page", (repo.match(/alt="Docs by RepoLens"/g) || []).length === 1 && repo.includes('src="https://img.shields.io/badge/Docs%20by-RepoLens-0B5FFF"') && !repo.includes("repolens:docs-badge")],
+    ["index names unscored repos", unscoredIndex.includes(">Not scored</a>") && unscoredIndex.includes("fmt/score/")],
+    ["unscored pages say why", unscoredExplained.includes("not supported for code health yet") && unscoredScore.includes("Not scored") && unscoredScore.includes("not supported for code health yet") && !unscoredScore.includes("/100")],
   );
   const failed = checks.filter(([, ok]) => !ok).map(([name]) => name);
   if (failed.length) {

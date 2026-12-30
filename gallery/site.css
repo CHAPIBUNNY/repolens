@@ -278,6 +278,7 @@ h3 {
 }
 
 .table-wrap {
+  max-width: 100%;
   overflow-x: auto;
   margin: 8px 0 16px;
 }
@@ -413,6 +414,10 @@ h3 {
   grid-template-columns: 240px minmax(0, 1fr);
   align-items: start;
   margin-top: 8px;
+}
+
+.layout > * {
+  min-width: 0;
 }
 
 .toc {
@@ -703,6 +708,22 @@ summary {
   font-size: 48px;
   font-weight: 500;
   line-height: 56px;
+}
+
+.score-missing {
+  font-size: 32px;
+  line-height: 40px;
+}
+
+.docs-badge {
+  margin: 0 0 16px;
+}
+
+.docs-badge img {
+  display: inline-block;
+  vertical-align: middle;
+  height: 20px;
+  width: auto;
 }
 
 .score-denom {

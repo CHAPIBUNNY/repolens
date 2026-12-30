@@ -3,7 +3,9 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { analyzeDependencyGraph } from "../src/analyzers/dependency-graph.js";
+import { analyzeComplexity, computeCodeHealth } from "../src/analyzers/complexity-analyzer.js";
 import { extractRustImports } from "../src/analyzers/import-parsers.js";
+import { renderCodeHealth } from "../src/renderers/renderAnalysis.js";
 
 async function writeRepo(tree) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "rust-imports-"));
@@ -95,5 +97,20 @@ describe("Rust import graph", () => {
     const graph = await analyzeDependencyGraph(["src/lib.rs", "src/net/client.rs", "src/config.rs", "tests/smoke.rs"], root);
     expect(importsOf(graph, "src/net/client.rs")).toEqual(["src/config.rs"]);
     expect(importsOf(graph, "tests/smoke.rs")).toEqual([]);
+  });
+
+  it("does not invent a code-health score for Rust files", async () => {
+    const files = ["src/lib.rs", "src/config.rs", "src/net/mod.rs", "src/net/client.rs", "src/util.rs"];
+    const complexity = await analyzeComplexity(files, root);
+    expect(complexity.files).toEqual([]);
+    expect(complexity.coverage.status).toBe("full");
+    const health = computeCodeHealth(complexity, await analyzeDependencyGraph(files, root), null, null);
+    expect(health.stats.totalFiles).toBe(0);
+    expect(health.stats.avgScore).toBeNull();
+    expect(health.summary).toMatch(/^Not scored: code health covers /);
+    const md = renderCodeHealth(health);
+    expect(md).toContain("Not scored: code health covers");
+    expect(md).not.toContain("Ensure your `scan.include`");
+    expect(md).not.toContain("100/100");
   });
 });

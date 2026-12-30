@@ -3,7 +3,7 @@
 // (dep graph, JSDoc, security) into a per-module health score.
 
 import fs from "node:fs/promises";
-import { computeLanguageCoverage, coverageLine, filesForAnalysis, unanalyzedLanguageNames } from "./language-coverage.js";
+import { computeLanguageCoverage, coverageLine, filesForAnalysis, HEALTH_LANGUAGES_TEXT, unanalyzedLanguageNames } from "./language-coverage.js";
 import { excludeDocsSiteFiles } from "../core/docs-site.js";
 import path from "node:path";
 import { info } from "../utils/logger.js";
@@ -536,10 +536,14 @@ export function computeCodeHealth(complexityResult, depGraph, jsdocResult, secur
   }
   if (totalFiles === 0 && coverage?.status === "unsupported") {
     summary = `Not scored: ${coverageLine(coverage, "code health")}`;
+  } else if (totalFiles === 0 && (coverage?.analyzedBase || 0) > 0) {
+    summary = `Not scored: code health covers ${HEALTH_LANGUAGES_TEXT} only.`;
   }
 
   if (totalFiles === 0 && coverage?.status === "unsupported") {
-    info(`Code health: not scored — ${coverageLine(coverage, "code health")}`);
+    info(`Code health: not scored. ${coverageLine(coverage, "code health")}`);
+  } else if (totalFiles === 0 && (coverage?.analyzedBase || 0) > 0) {
+    info(`Code health: not scored. Code health covers ${HEALTH_LANGUAGES_TEXT} only.`);
   } else if (totalFiles === 0) {
     info("Code health: no source files analyzed.");
   } else {
