@@ -62,7 +62,13 @@ function safeUrl(href, docs) {
 }
 
 function stripHtmlComments(text) {
-  return String(text || "").replace(/<!--[\s\S]*?-->/g, "");
+  let source = String(text || "");
+  let previous;
+  do {
+    previous = source;
+    source = source.replace(/<!--[\s\S]*?-->/g, "");
+  } while (source !== previous);
+  return source.replace(/<!--[\s\S]*$/g, "");
 }
 
 function imageHtml(alt, src, docs) {

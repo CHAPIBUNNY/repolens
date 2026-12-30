@@ -76,6 +76,15 @@ describe("gallery markdown badge", () => {
     expect(html).not.toContain("![Docs by RepoLens]");
   });
 
+  it("strips nested and truncated HTML comments before rendering", () => {
+    const html = renderMarkdown("Hello <!-- outer <!-- inner --> still --> world\n\nKeep <!-- leftover\n");
+    expect(html).toContain("Hello");
+    expect(html).toContain("world");
+    expect(html).not.toContain("<!--");
+    expect(html).not.toContain("inner");
+    expect(html).not.toContain("leftover");
+  });
+
   it("renders a standalone image and drops an unsafe image URL", () => {
     const html = renderMarkdown("![Logo](https://example.com/logo.png)\n\n![Bad](javascript:alert(1))\n\n[![Docs](https://example.com/badge.svg)](javascript:alert(1))\n");
     expect(html).toContain('<img src="https://example.com/logo.png" alt="Logo">');

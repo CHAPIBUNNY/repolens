@@ -103,14 +103,29 @@ describe("Rust import graph", () => {
     const files = ["src/lib.rs", "src/config.rs", "src/net/mod.rs", "src/net/client.rs", "src/util.rs"];
     const complexity = await analyzeComplexity(files, root);
     expect(complexity.files).toEqual([]);
-    expect(complexity.coverage.status).toBe("full");
+    expect(complexity.coverage.status).toBe("unsupported");
     const health = computeCodeHealth(complexity, await analyzeDependencyGraph(files, root), null, null);
     expect(health.stats.totalFiles).toBe(0);
     expect(health.stats.avgScore).toBeNull();
-    expect(health.summary).toMatch(/^Not scored: code health covers /);
+    expect(health.summary).toMatch(/not supported for code health yet/);
     const md = renderCodeHealth(health);
-    expect(md).toContain("Not scored: code health covers");
+    expect(md).toContain("not supported for code health yet");
     expect(md).not.toContain("Ensure your `scan.include`");
     expect(md).not.toContain("100/100");
+  });
+
+  it("marks a mixed JavaScript and Rust tree as partial code-health coverage", async () => {
+    await fs.writeFile(path.join(root, "src/lint.js"), "export const lint = true;\n");
+    const files = ["src/lib.rs", "src/config.rs", "src/util.rs", "src/lint.js"];
+    const complexity = await analyzeComplexity(files, root);
+    expect(complexity.files.map((item) => item.file)).toEqual(["src/lint.js"]);
+    expect(complexity.coverage.status).toBe("partial");
+    expect(complexity.coverage.unanalyzedLanguages.map((item) => item.label)).toContain("Rust");
+    const health = computeCodeHealth(complexity, await analyzeDependencyGraph(files, root), null, null);
+    expect(health.stats.totalFiles).toBe(1);
+    expect(health.coverage.status).toBe("partial");
+    const md = renderCodeHealth(health);
+    expect(md).toMatch(/Partial coverage/);
+    expect(md).toContain("Rust");
   });
 });

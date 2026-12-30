@@ -362,7 +362,7 @@ export async function analyzeComplexity(files, repoRoot, { coverageFiles = files
     ? scoped
     : await excludeDocsSiteFiles(coverageFiles || files, repoRoot);
   files = scoped.files;
-  const coverage = computeLanguageCoverage(coverageScoped.files);
+  const coverage = computeLanguageCoverage(coverageScoped.files, { health: true });
   const sourceFiles = filesForAnalysis(files, coverage)
     .filter(f => languageForFile(f))
     .filter(f => !shouldSkip(f));

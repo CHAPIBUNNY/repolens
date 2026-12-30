@@ -1,8 +1,8 @@
 // Which scanned source files the import graph and code health can read.
-// RepoLens detects and scans many languages, but it builds import graphs and scores code
-// health only for JavaScript/TypeScript, Python, Go, Java, and C#. A Kotlin or Rust
-// repository must not get "no circular dependencies" or "health 100/100" from one
-// incidental docs script.
+// RepoLens detects and scans many languages. Import graphs cover JavaScript/TypeScript,
+// Python, Go, Rust, Java, and C#. Code health scores JavaScript/TypeScript, Python, Go,
+// Java, and C#. A Kotlin or Rust repository must not get "no circular dependencies" or
+// "health 100/100" from one incidental docs script.
 
 import path from "node:path";
 import { LANGUAGE_PROFILES } from "../core/languages.js";
@@ -14,6 +14,7 @@ export const ANALYZED_LANGUAGES_OR_TEXT = "JavaScript/TypeScript, Python, Go, Ru
 export const HEALTH_LANGUAGES_TEXT = "JavaScript/TypeScript, Python, Go, Java, and C#";
 
 const ANALYZED_EXTENSIONS = new Set([".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".py", ".pyw", ".go", ".rs", ".java", ".cs"]);
+const HEALTH_EXTENSIONS = new Set([".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".py", ".pyw", ".go", ".java", ".cs"]);
 
 // A code-health badge is one number for the whole repository. Below this share of
 // product source files in analyzed languages, `repolens badge` refuses to print it.
@@ -71,8 +72,10 @@ export function isVendoredPath(file) {
  *   helper, or vendored files); graph and health are not built
  *
  * @param {string[]} files - scanned file paths
+ * @param {{ health?: boolean }} [options] - health: true uses the code-health language set, which excludes Rust
  */
-export function computeLanguageCoverage(files) {
+export function computeLanguageCoverage(files, { health = false } = {}) {
+  const analyzedExtensions = health ? HEALTH_EXTENSIONS : ANALYZED_EXTENSIONS;
   let analyzedFiles = 0;
   let analyzedProductFiles = 0;
   let unanalyzedFiles = 0;
@@ -86,7 +89,7 @@ export function computeLanguageCoverage(files) {
     const file = String(raw).replace(/\\/g, "/");
     if (isDeclarationFile(file) || isBuildOrMetadataFile(file)) continue;
     const ext = path.posix.extname(file).toLowerCase();
-    const analyzed = ANALYZED_EXTENSIONS.has(ext);
+    const analyzed = analyzedExtensions.has(ext);
     const label = analyzed ? null : LABEL_BY_EXTENSION.get(ext);
     if (!analyzed && !label) continue;
     if (isVendoredPath(file)) {

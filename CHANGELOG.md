@@ -9,6 +9,7 @@ All notable changes to RepoLens will be documented in this file.
 - Gallery HTML renders the Docs by RepoLens badge as a linked image. The Markdown badge on generated documents is unchanged for GitHub, Notion, Confluence, and Obsidian. Each gallery page shows the badge once in the footer.
 - The gallery index writes Not scored, with a reason on the score and explained pages, when a snapshot has no code-health number. A missing score is no longer shown as a dash.
 - Code health on a Rust tree says it was not scored. Import graphs still cover Rust. The empty health page does not tell the reader to fix `scan.include`.
+- A mixed tree with JavaScript and Rust reports partial code-health coverage. The score covers the JavaScript files only.
 - Gallery document pages no longer overflow sideways on a phone. Wide tables scroll inside the page.
 
 ## 1.22.1 (2026-12-30)
