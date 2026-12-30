@@ -1,6 +1,6 @@
 import { describeFixtureScripts } from "../utils/fixture-dirs.js";
 import { computeModuleLevelMetrics, describeModuleRole, isActionProject, isCliProject, isLibraryProject } from "../analyzers/context-builder.js";
-import { moduleEvidence, pathHasKeyword, projectHasHttpApiEvidence, stripContainerSegments } from "../analyzers/domain-inference.js";
+import { moduleEvidence, pathHasKeyword, projectHasHttpApiEvidence, routesParsedForFiles, stripContainerSegments } from "../analyzers/domain-inference.js";
 import { jvmModuleShortLabel } from "../core/jvm-modules.js";
 
 export function renderSystemOverview(cfg, scan, depGraph = null) {
@@ -121,8 +121,7 @@ function descriptionEvidence(moduleKey, scan, depGraph) {
   const scanned = (scan?._files || scan?.files || []).map((file) => String(file?.path || file || ""));
   const moduleFiles = scanned.filter((file) => file === moduleKey || file.startsWith(`${moduleKey}/`));
   const routesParsed = moduleFiles.length
-    ? moduleFiles.some((file) => /\.(?:[cm]?[jt]sx?)$/i.test(file))
-      && !moduleFiles.some((file) => /\.(?:cs|java|go|py|pyw)$/i.test(file))
+    ? routesParsedForFiles(moduleFiles)
     : imports.routesParsed;
   return { ...imports, http, routesParsed };
 }

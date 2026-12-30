@@ -7,7 +7,7 @@ import path from "node:path";
 import { detectRepoLanguages } from "../src/core/languages.js";
 import { answerDeterministic } from "../src/ask/answer.js";
 import { describeOnboardingModule } from "../src/ai/generate-sections.js";
-import { inferDomain, moduleEvidence } from "../src/analyzers/domain-inference.js";
+import { inferDomain, moduleEvidence, routesParsedForFiles } from "../src/analyzers/domain-inference.js";
 import { renderCodeHealth } from "../src/renderers/renderAnalysis.js";
 import { renderApiSurface, renderModuleCatalog } from "../src/renderers/render.js";
 import { generateExecutiveSummary } from "../src/ai/generate-sections.js";
@@ -72,6 +72,13 @@ describe("2026-12-30 gap test regressions", () => {
     const risk = answerDeterministic("which modules are riskiest?", facts);
     expect(risk.answer).toMatch(/cannot rank risk/);
     expect(risk.answer).toMatch(/Kotlin/);
+
+    const ranked = answerDeterministic("which modules are riskiest?", {
+      ...facts,
+      health: [{ file: "Sample.java", score: 70, grade: "B" }],
+    });
+    expect(ranked.answer).toMatch(/Sample\.java has health score 70/);
+    expect(ranked.answer).toMatch(/Kotlin/);
   });
 
   it("does not treat .API as a file extension or match hook and entity inside other words", () => {
@@ -117,12 +124,25 @@ describe("2026-12-30 gap test regressions", () => {
   it("labels a Kotlin tree as Kotlin on the scan line", async () => {
     const root = await tempRepo();
     await write(root, "settings.gradle.kts", "rootProject.name = \"okhttp\"\n");
-    await write(root, "okhttp/src/main/kotlin/okhttp3/OkHttp.kt", "package okhttp3\nclass OkHttp\n");
-    await write(root, "samples/guide/src/main/java/okhttp3/recipes/Get.java", "package okhttp3.recipes;\nclass Get {}\n");
+    await write(root, "src/main/kotlin/OkHttp.kt", "package okhttp3\nclass OkHttp\n");
+    await write(root, "src/main/java/Get.java", "package okhttp3.recipes;\nclass Get {}\n");
     const detected = await detectRepoLanguages(root);
     const labels = detected.languages.map((lang) => lang.label).join(", ");
     expect(labels).toMatch(/Kotlin/);
     expect(detected.languages.map((lang) => lang.label)).not.toEqual(["Java"]);
+
+    const javaRoot = await tempRepo();
+    await write(javaRoot, "build.gradle.kts", "plugins { java }\n");
+    await write(javaRoot, "src/main/java/com/acme/App.java", "package com.acme;\nclass App {}\n");
+    const javaDetected = await detectRepoLanguages(javaRoot);
+    expect(javaDetected.languages.map((lang) => lang.label).join(", ")).toBe("Java");
+    expect(javaDetected.languages.map((lang) => lang.label).join(", ")).not.toMatch(/Kotlin/);
+  });
+
+  it("does not treat a JS helper beside Kotlin or Rust as parsed HTTP routes", () => {
+    expect(routesParsedForFiles(["src/api/routes.ts"])).toBe(true);
+    expect(routesParsedForFiles(["src/api/Helper.kt", "src/api/routes.ts"])).toBe(false);
+    expect(routesParsedForFiles(["src/api/lib.rs", "web/app.js"])).toBe(false);
   });
 
   it("does not tell a partial Kotlin repo to fix scan.include on an empty health page", () => {

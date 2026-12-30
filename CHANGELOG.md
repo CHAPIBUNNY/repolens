@@ -12,6 +12,7 @@ All notable changes to RepoLens will be documented in this file.
 - The demo scan line says Kotlin when the tree is `.kt`.
 - An empty code-health page on partial coverage does not tell the reader to fix `scan.include`.
 - Graph health is not scored when analyzed product files are below the badge share.
+- Review follow-up: `ask` risk rankings name a partial language gap even when some files were scored, Gradle `.gradle.kts` scripts do not label a Java tree as Kotlin, and a JavaScript helper beside Kotlin or Rust does not count as parsed HTTP routes.
 
 ### Import graph
 

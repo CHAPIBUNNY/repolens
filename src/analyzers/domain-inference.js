@@ -191,13 +191,20 @@ export function moduleEvidence(moduleKey, depGraph) {
   const react = [...imports].some((name) => name === "react" || name === "react-dom" || name.startsWith("react/"));
   const ai = [...imports].some((name) => /(^|\/)(openai|anthropic|langchain|ollama)(\/|$)/i.test(name) || name.startsWith("@anthropic-ai/") || name.startsWith("@ai-sdk/"));
   const http = [...imports].some((name) => importLooksLikeHttp(name));
-  // Route parsing currently reads JavaScript and TypeScript. A module that also
-  // has C#, Java, Go, or Python source must not be told HTTP routes were looked
-  // for and missed, even when a wwwroot script sits next to the C# project.
   const files = nodes.map((node) => String(node.file || node.key || ""));
-  const routesParsed = files.some((file) => /\.(?:[cm]?[jt]sx?)$/i.test(file))
-    && !files.some((file) => /\.(?:cs|java|go|py|pyw)$/i.test(file));
-  return { react, ai, http, routesParsed };
+  return { react, ai, http, routesParsed: routesParsedForFiles(files) };
+}
+
+const ROUTE_PARSED_EXT = /\.(?:[cm]?[jt]sx?)$/i;
+// Languages whose HTTP routes are not parsed. A JS helper beside those files
+// must not make the module look like a JavaScript API with no routes.
+const ROUTE_UNPARSED_EXT = /\.(?:cs|java|kt|kts|scala|go|py|pyw|rs|rb|php|swift|c|h|cc|cpp|hpp)$/i;
+
+/** True only when the module has JavaScript/TypeScript source and no unparsed language. */
+export function routesParsedForFiles(files) {
+  const list = (files || []).map((file) => String(file || ""));
+  if (!list.some((file) => ROUTE_PARSED_EXT.test(file))) return false;
+  return !list.some((file) => ROUTE_UNPARSED_EXT.test(file) && !/\.gradle\.kts$/i.test(file));
 }
 
 function domainEvidenceText(hint, modulePath, keyword, evidence) {

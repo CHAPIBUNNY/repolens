@@ -546,7 +546,7 @@ export function answerDeterministic(question, facts) {
     const shown = rows.slice(0, 8);
     return {
       question: asked,
-      answer: `${shown.map((row) => `${row.file} has health score ${row.score} (grade ${row.grade}).`).join(" ")} Lowest scores are listed first.${limitNote(shown.length, rows.length)}`,
+      answer: `${shown.map((row) => `${row.file} has health score ${row.score} (grade ${row.grade}).`).join(" ")} Lowest scores are listed first.${limitNote(shown.length, rows.length)}${partialNote(facts)}`,
       citations: dedupeCitations(shown.map((row) => cite(facts, row.file))),
       mode: "deterministic",
       unanswered: false,

@@ -204,7 +204,8 @@ async function walkSourceTree(repoRoot) {
         }
       }
       const ext = path.extname(entry.name).toLowerCase();
-      if (EXT_TO_LANGUAGE.has(ext)) {
+      // Gradle Kotlin DSL is a build script, not Kotlin product source.
+      if (EXT_TO_LANGUAGE.has(ext) && !/\.gradle\.kts$/i.test(entry.name)) {
         extCounts.set(ext, (extCounts.get(ext) || 0) + 1);
       }
 
@@ -317,6 +318,9 @@ function languageLabel(profile, extCounts) {
     const java = extCounts.get(".java") || 0;
     const kotlin = (extCounts.get(".kt") || 0) + (extCounts.get(".kts") || 0);
     const scala = extCounts.get(".scala") || 0;
+    // A Gradle marker can detect the Java profile before the walk reaches
+    // src/main/java. With no JVM source counted, keep the Java fallback.
+    if (!kotlin && !java && !scala) return profile.label;
     const parts = [];
     if (kotlin) parts.push("Kotlin");
     if (java) parts.push("Java");
