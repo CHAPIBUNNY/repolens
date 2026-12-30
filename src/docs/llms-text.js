@@ -170,7 +170,7 @@ export function renderSiteLlmsTxt({ origin, basePath, pages = [] }) {
   for (const page of sorted) {
     const explained = pageUrl(origin, basePath, `${page.slug}/explained/`);
     const score = pageUrl(origin, basePath, `${page.slug}/score/`);
-    const scoreText = page.stats?.health?.score == null ? "code health" : `code health ${page.stats.health.score}`;
+    const scoreText = page.stats?.health?.score == null ? "code health not scored" : `code health ${page.stats.health.score}`;
     lines.push(`- [${page.name} architecture explained](${explained}): ${page.blurb}`);
     lines.push(`- [${page.name} ${scoreText}](${score}): shields.io badge for this scan`);
   }

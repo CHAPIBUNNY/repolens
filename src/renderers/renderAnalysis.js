@@ -631,13 +631,23 @@ export function renderCodeHealth(healthResult) {
   if (!healthResult?.modules?.length && (healthResult?.coverage?.status === "unsupported" || healthResult?.coverage?.status === "partial")) {
     return ["# Code Health Report", "", ...coverageLines].join("\n");
   }
+  if (!healthResult?.modules?.length && /^Not scored:/.test(healthResult?.summary || "")) {
+    return [
+      "# Code Health Report",
+      "",
+      `> ${healthResult.summary}`,
+      "",
+      "Modules and file structure for this repository are still documented in the other pages. This is a language limitation, not a problem with your `scan.include` patterns.",
+      "",
+    ].join("\n");
+  }
   if (!healthResult?.modules?.length) {
     return [
       "# Code Health Report",
       "",
       "> No source files were available for health analysis.",
       "",
-      "RepoLens computes a health score (0–100) per module by synthesizing cyclomatic complexity, coupling (fan-in × fan-out), documentation coverage, and security findings. Ensure your `scan.include` patterns cover the relevant source directories.",
+      "RepoLens computes a health score (0-100) per module by synthesizing cyclomatic complexity, coupling (fan-in x fan-out), documentation coverage, and security findings. Ensure your `scan.include` patterns cover the relevant source directories.",
       ""
     ].join("\n");
   }
