@@ -305,11 +305,23 @@ export async function detectRepoLanguages(repoRoot) {
 }
 
 function languageLabel(profile, extCounts) {
-  if (profile.id !== "javascript") return profile.label;
-  const ts = (extCounts.get(".ts") || 0) + (extCounts.get(".tsx") || 0);
-  const js = (extCounts.get(".js") || 0) + (extCounts.get(".jsx") || 0)
-    + (extCounts.get(".mjs") || 0) + (extCounts.get(".cjs") || 0);
-  if (ts && js) return "TypeScript, JavaScript";
-  if (ts) return "TypeScript";
+  if (profile.id === "javascript") {
+    const ts = (extCounts.get(".ts") || 0) + (extCounts.get(".tsx") || 0);
+    const js = (extCounts.get(".js") || 0) + (extCounts.get(".jsx") || 0)
+      + (extCounts.get(".mjs") || 0) + (extCounts.get(".cjs") || 0);
+    if (ts && js) return "TypeScript, JavaScript";
+    if (ts) return "TypeScript";
+    return profile.label;
+  }
+  if (profile.id === "java") {
+    const java = extCounts.get(".java") || 0;
+    const kotlin = (extCounts.get(".kt") || 0) + (extCounts.get(".kts") || 0);
+    const scala = extCounts.get(".scala") || 0;
+    const parts = [];
+    if (kotlin) parts.push("Kotlin");
+    if (java) parts.push("Java");
+    if (scala) parts.push("Scala");
+    if (parts.length) return parts.join(", ");
+  }
   return profile.label;
 }

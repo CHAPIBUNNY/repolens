@@ -226,6 +226,13 @@ function unsupportedNote(facts) {
   return `${line} No import graph was built, so this is not a claim that the repository has no cycles, hubs, or orphan files.`;
 }
 
+function partialNote(facts) {
+  if (facts?.coverage?.status !== "partial") return "";
+  const line = coverageLine(facts.coverage, "import analysis");
+  if (!line) return "";
+  return ` ${line} This is not a claim about unanalyzed files.`;
+}
+
 function scannedModuleHits(subject, facts) {
   const wanted = normToken(cleanSubject(subject));
   if (!wanted) return [];
@@ -467,7 +474,7 @@ export function answerDeterministic(question, facts) {
       const gap = unsupportedNote(facts);
       return {
         question: asked,
-        answer: gap || "The dependency graph lists no hubs.",
+        answer: gap || `The dependency graph lists no hubs.${partialNote(facts)}`,
         citations: [],
         mode: "deterministic",
         unanswered: false,
@@ -476,7 +483,7 @@ export function answerDeterministic(question, facts) {
     const shown = hubs.slice(0, 10);
     return {
       question: asked,
-      answer: `The graph's hubs, by importer count, are ${shown.map((hub) => `${hub.key} (${hub.importedBy})`).join(", ")}.${limitNote(shown.length, hubs.length)}`,
+      answer: `The graph's hubs, by importer count, are ${shown.map((hub) => `${hub.key} (${hub.importedBy})`).join(", ")}.${limitNote(shown.length, hubs.length)}${partialNote(facts)}`,
       citations: dedupeCitations(shown.map((hub) => cite(facts, hub.key))),
       mode: "deterministic",
       unanswered: false,
@@ -489,7 +496,7 @@ export function answerDeterministic(question, facts) {
       const gap = unsupportedNote(facts);
       return {
         question: asked,
-        answer: gap || "The dependency graph lists no orphan files.",
+        answer: gap || `The dependency graph lists no orphan files.${partialNote(facts)}`,
         citations: [],
         mode: "deterministic",
         unanswered: false,
@@ -498,7 +505,7 @@ export function answerDeterministic(question, facts) {
     const shown = orphans.slice(0, 25);
     return {
       question: asked,
-      answer: `${shown.map((node) => `${node.file} has no imports and no importers.`).join(" ")}${limitNote(shown.length, orphans.length)}`,
+      answer: `${shown.map((node) => `${node.file} has no imports and no importers.`).join(" ")}${limitNote(shown.length, orphans.length)}${partialNote(facts)}`,
       citations: dedupeCitations(shown.map((node) => cite(facts, node.file))),
       mode: "deterministic",
       unanswered: false,
@@ -522,7 +529,7 @@ export function answerDeterministic(question, facts) {
       if (!hubs.length) {
         return {
           question: asked,
-          answer: "The dependency graph has no health scores and no hubs, so it cannot rank risk.",
+          answer: `The dependency graph has no health scores and no hubs, so it cannot rank risk.${partialNote(facts)}`,
           citations: [],
           mode: "deterministic",
           unanswered: false,
@@ -530,7 +537,7 @@ export function answerDeterministic(question, facts) {
       }
       return {
         question: asked,
-        answer: `Health scores were not computed. The graph's hubs, by importer count, are ${hubs.map((hub) => `${hub.key} (${hub.importedBy})`).join(", ")}.`,
+        answer: `Health scores were not computed. The graph's hubs, by importer count, are ${hubs.map((hub) => `${hub.key} (${hub.importedBy})`).join(", ")}.${partialNote(facts)}`,
         citations: dedupeCitations(hubs.slice(0, 10).map((hub) => cite(facts, hub.key))),
         mode: "deterministic",
         unanswered: false,
@@ -600,8 +607,8 @@ function cycleAnswer(question, cycles, facts, subject) {
       answer: gap
         ? gap
         : subject
-          ? `No cycle in the dependency graph includes ${subject}.`
-          : (soft || "The dependency graph lists no cycles."),
+          ? `No cycle in the dependency graph includes ${subject}.${partialNote(facts)}`
+          : `${soft || "The dependency graph lists no cycles."}${partialNote(facts)}`,
       citations: gap ? [] : dedupeCitations([
         ...nodes.slice(0, 5).map((node) => cite(facts, node.file)),
         ...softCitations,
@@ -630,7 +637,7 @@ function cycleAnswer(question, cycles, facts, subject) {
     : "";
   return {
     question,
-    answer: `${lines.join(" ")}${limitNote(shown.length, list.length)}${softNote}`,
+    answer: `${lines.join(" ")}${limitNote(shown.length, list.length)}${softNote}${partialNote(facts)}`,
     citations: dedupeCitations(citations).slice(0, 40),
     mode: "deterministic",
     unanswered: false,

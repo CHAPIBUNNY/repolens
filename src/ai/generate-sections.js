@@ -1,6 +1,6 @@
 // Generate documentation sections using AI
 
-import { coverageLine, coverageNotice, coverageScope } from "../analyzers/language-coverage.js";
+import { badgeCoverageOk, coverageLine, coverageNotice, coverageScope } from "../analyzers/language-coverage.js";
 
 // Partial language coverage is stated next to every graph-based score, so a Rust or
 // C# majority never inherits "clean boundaries" from the JavaScript/Python/Go part.
@@ -297,8 +297,14 @@ The system is organized around **${context.domains.length} functional domains**,
     const stats = depGraph.stats;
     const healthScore = calculateHealthScore(stats, context);
     const healthEmoji = healthScore >= 80 ? "🟢" : healthScore >= 60 ? "🟡" : "🔴";
-    
-    output += `**Overall Health: ${healthEmoji} ${healthScore}/100**\n\n`;
+    const scoreOk = badgeCoverageOk(depGraph.coverage);
+
+    if (scoreOk) {
+      output += `**Overall Health: ${healthEmoji} ${healthScore}/100**\n\n`;
+    } else {
+      output += `**Overall Health: not scored**\n\n`;
+      output += `Too few product files are in a language the import graph covers, so one score would not stand for this repository.\n\n`;
+    }
     output += coverageBanner(depGraph);
     output += `| Metric | Value | Status |\n`;
     output += `|--------|-------|--------|\n`;
@@ -324,7 +330,7 @@ The system is organized around **${context.domains.length} functional domains**,
       }
     }
     if (orphanRatio(stats) > ORPHAN_WARN_RATIO) {
-      output += `- ⚠️ **Potential dead code** — ${stats.orphanFiles} files (${Math.round(stats.orphanFiles / stats.totalFiles * 100)}%) are not imported anywhere.\n`;
+      output += `- ⚠️ **Potential dead code** — ${stats.orphanFiles} files (${Math.round(stats.orphanFiles / stats.totalFiles * 100)}%) are not imported anywhere${coverageScope(depGraph.coverage)}.\n`;
     }
   } else if (depGraph?.coverage?.status === "unsupported") {
     output += `Import-graph health is not available: ${coverageLine(depGraph.coverage, "import analysis")}\n`;
@@ -549,7 +555,12 @@ The system is built on a modern technology foundation:\n\n`;
     const healthEmoji = healthScore >= 80 ? "🟢" : healthScore >= 60 ? "🟡" : "🔴";
     
     output += `## Dependency Graph\n\n`;
-    output += `**Codebase Health: ${healthEmoji} ${healthScore}/100**\n\n`;
+    if (badgeCoverageOk(depGraph.coverage)) {
+      output += `**Codebase Health: ${healthEmoji} ${healthScore}/100**\n\n`;
+    } else {
+      output += `**Codebase Health: not scored**\n\n`;
+      output += `Too few product files are in a language the import graph covers, so one score would not stand for this repository.\n\n`;
+    }
     output += coverageBanner(depGraph);
     output += `| Metric | Value | Assessment |\n`;
     output += `|--------|-------|------------|\n`;
@@ -852,7 +863,12 @@ function getFallbackArchitectureOverview(context, enrichment = {}) {
     const healthEmoji = healthScore >= 80 ? "🟢" : healthScore >= 60 ? "🟡" : "🔴";
     
     output += `\n## Dependency Health\n\n`;
-    output += `**Architecture Health Score: ${healthEmoji} ${healthScore}/100**\n\n`;
+    if (badgeCoverageOk(depGraph.coverage)) {
+      output += `**Architecture Health Score: ${healthEmoji} ${healthScore}/100**\n\n`;
+    } else {
+      output += `**Architecture Health Score: not scored**\n\n`;
+      output += `Too few product files are in a language the import graph covers, so one score would not stand for this repository.\n\n`;
+    }
     output += coverageBanner(depGraph);
     
     output += `| Metric | Value | Status | Recommendation |\n`;
@@ -1570,15 +1586,21 @@ function describeRoot(root) {
 // Folder names that only say "code lives here". They never describe a module on their own.
 const GENERIC_CONTAINER_SEGMENTS = new Set(["src", "lib", "libs", "source", "sources", "app", "packages", "pkg", "internal"]);
 
+const SOURCE_FILE_EXT = /\.(?:[cm]?[jt]sx?|py|pyw|go|rs|java|kt|kts|scala|cs|rb|php|swift|c|h|cc|cpp|hpp|vue|svelte)$/i;
+
+function stripSourceExtension(segment) {
+  return String(segment || "").replace(SOURCE_FILE_EXT, "");
+}
+
 const MODULE_DESCRIPTION_RULES = [
   [/\bauth\b/, "Authentication and authorization logic"],
   [/route|endpoint/, "API layer and route handlers"],
   [/component|widget|^ui$/, "User interface components"],
-  [/hook/, "Custom hooks and shared state logic"],
+  [/\bhooks?\b/, "Custom hooks and shared state logic"],
   [/util|helper/, "Utility and helper functions"],
   [/^(common|shared)$/, "Code shared by the other modules"],
   [/service/, "Service layer / business logic"],
-  [/model|schema|entity/, "Data models and schemas"],
+  [/\b(?:models?|schemas?|entity|entities)\b/, "Data models and schemas"],
   [/config|setting/, "Configuration management"],
   [/style|css|theme/, "Styling and theming"],
   [/page|view|screen/, "Application pages and views"],
@@ -1611,14 +1633,19 @@ function isTestLikeSegment(segment) {
 const PACKAGE_FILE_SEGMENTS = new Set(["__init__", "index"]);
 
 function titleizeSegment(segment) {
-  const clean = String(segment).replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " ").trim();
+  const clean = stripSourceExtension(segment).replace(/[-_]+/g, " ").trim();
   return clean ? clean.charAt(0).toUpperCase() + clean.slice(1) : "Project";
 }
 
 function libraryOrHttpApiLabel(segment, evidence) {
-  const bare = String(segment || "").toLowerCase().replace(/\.[a-z0-9]+$/i, "");
-  if (!/^apis?$/.test(bare)) return null;
-  return evidence?.http ? "API layer and route handlers" : "Public library API";
+  const bare = stripSourceExtension(segment).toLowerCase();
+  const dotnetApi = /\.apis?$/.test(bare);
+  if (!dotnetApi && !/^apis?$/.test(bare)) return null;
+  if (evidence?.http) return "API layer and route handlers";
+  // `Catalog.API` is a .NET project name. Route parsing does not read C#, so
+  // this is not a public JS library API and not a claim that routes are absent.
+  if (dotnetApi) return "API module";
+  return "Public library API";
 }
 
 function moduleRole(key, context) {
@@ -1632,7 +1659,7 @@ export function describeOnboardingModule(key, evidence = {}) {
     if (typed) key = typed;
   }
   const segments = String(key).replace(/\\/g, "/").toLowerCase().split("/").filter(Boolean);
-  let last = (segments[segments.length - 1] || "").replace(/\.[a-z0-9]+$/i, "");
+  let last = stripSourceExtension(segments[segments.length - 1] || "");
   const parents = segments.slice(0, -1).filter((segment) => !GENERIC_CONTAINER_SEGMENTS.has(segment));
   // `__init__.py` and `index.ts` name the package, not the file stem.
   if (PACKAGE_FILE_SEGMENTS.has(last) && parents.length > 0) {
@@ -1694,7 +1721,7 @@ function inferDomainCapability(name) {
 function getLayerResponsibility(type) {
   const responsibilities = {
     api: "Handles HTTP requests, input validation, and response formatting",
-    "public-api": "Public functions other programs import",
+    "public-api": "API modules",
     ui: "Renders user interface elements and manages component state",
     library: "Provides shared utilities and abstractions used across modules",
     hooks: "Encapsulates reusable stateful logic and side effects",
@@ -2042,7 +2069,7 @@ function getLanguageLearningTip(languages) {
 function getModuleImportance(key, type, fileCount) {
   if (type === "test" || isTestPath(key)) return "Test suite — not the product";
   if (type === "api") return "External interface — understand inputs/outputs";
-  if (type === "public-api") return "Public library API: functions other programs import";
+  if (type === "public-api") return "API modules";
   if (type === "app" || type === "state") return "Central logic — understand data flow";
   if (type === "ui") return "User experience — see visible behavior";
   if (type === "library") return "Shared code — reused throughout";

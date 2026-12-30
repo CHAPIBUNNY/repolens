@@ -191,7 +191,13 @@ export function moduleEvidence(moduleKey, depGraph) {
   const react = [...imports].some((name) => name === "react" || name === "react-dom" || name.startsWith("react/"));
   const ai = [...imports].some((name) => /(^|\/)(openai|anthropic|langchain|ollama)(\/|$)/i.test(name) || name.startsWith("@anthropic-ai/") || name.startsWith("@ai-sdk/"));
   const http = [...imports].some((name) => importLooksLikeHttp(name));
-  return { react, ai, http };
+  // Route parsing currently reads JavaScript and TypeScript. A module that also
+  // has C#, Java, Go, or Python source must not be told HTTP routes were looked
+  // for and missed, even when a wwwroot script sits next to the C# project.
+  const files = nodes.map((node) => String(node.file || node.key || ""));
+  const routesParsed = files.some((file) => /\.(?:[cm]?[jt]sx?)$/i.test(file))
+    && !files.some((file) => /\.(?:cs|java|go|py|pyw)$/i.test(file));
+  return { react, ai, http, routesParsed };
 }
 
 function domainEvidenceText(hint, modulePath, keyword, evidence) {
@@ -282,9 +288,12 @@ export function inferDomain(modulePath, customHints = [], evidence = {}) {
         // `src/api` in a library is the public JS API. HTTP route wording needs
         // a web framework, a detected HTTP route, or an HTTP import in the module.
         if (hint.domain === "API Layer" && keyword === "api" && !evidence.http) {
+          const unparsed = evidence.routesParsed === false;
           return {
             domain: "Public API",
-            description: `path \`${modulePath}\` is the public library API (no HTTP routes detected)`,
+            description: unparsed
+              ? `path \`${modulePath}\` matches \`api\`. HTTP routes are parsed for JavaScript and TypeScript, so this is not a claim that the module has no HTTP routes`
+              : `path \`${modulePath}\` is the public library API (no HTTP routes detected)`,
             confidence: "pattern_match",
             matchedKeyword: keyword,
           };

@@ -628,7 +628,7 @@ export function renderArchitectureDrift(driftResult) {
 
 export function renderCodeHealth(healthResult) {
   const coverageLines = coverageNotice(healthResult?.coverage, "code health");
-  if (!healthResult?.modules?.length && healthResult?.coverage?.status === "unsupported") {
+  if (!healthResult?.modules?.length && (healthResult?.coverage?.status === "unsupported" || healthResult?.coverage?.status === "partial")) {
     return ["# Code Health Report", "", ...coverageLines].join("\n");
   }
   if (!healthResult?.modules?.length) {
