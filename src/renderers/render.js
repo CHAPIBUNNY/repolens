@@ -1,6 +1,6 @@
 import { describeFixtureScripts } from "../utils/fixture-dirs.js";
 import { computeModuleLevelMetrics, describeModuleRole, isActionProject, isCliProject, isLibraryProject } from "../analyzers/context-builder.js";
-import { moduleEvidence, pathHasKeyword, projectHasHttpApiEvidence, stripContainerSegments } from "../analyzers/domain-inference.js";
+import { moduleEvidence, pathHasKeyword, projectHasHttpApiEvidence, routesParsedForFiles, stripContainerSegments } from "../analyzers/domain-inference.js";
 import { jvmModuleShortLabel } from "../core/jvm-modules.js";
 
 export function renderSystemOverview(cfg, scan, depGraph = null) {
@@ -118,7 +118,12 @@ function descriptionEvidence(moduleKey, scan, depGraph) {
     frameworks: scan?.metadata?.frameworks,
     api: scan?.api,
   }) || imports.http;
-  return { ...imports, http };
+  const scanned = (scan?._files || scan?.files || []).map((file) => String(file?.path || file || ""));
+  const moduleFiles = scanned.filter((file) => file === moduleKey || file.startsWith(`${moduleKey}/`));
+  const routesParsed = moduleFiles.length
+    ? routesParsedForFiles(moduleFiles)
+    : imports.routesParsed;
+  return { ...imports, http, routesParsed };
 }
 
 function catalogDescription(module, depRole, evidence = {}) {
@@ -150,7 +155,11 @@ function describeModule(key, depRole = null, evidence = {}) {
   else if (has("test") || has("spec")) base = "Test suites and fixtures";
   else if (has("core")) base = "Core business logic and shared foundations";
   else if (has("util")) base = "Shared utilities and helper functions";
-  else if (has("api")) base = evidence.http ? "API route handlers and endpoint definitions" : "Public library API";
+  else if (has("api")) {
+    if (evidence.http) base = "API route handlers and endpoint definitions";
+    else if (evidence.routesParsed === false) base = "API module";
+    else base = "Public library API";
+  }
   else if (has("component")) base = "Reusable UI components";
   else if (has("hook") && evidence.react) base = "Custom React hooks";
   else if (has("hook")) base = "Hook callbacks";
@@ -291,7 +300,7 @@ export function renderApiSurface(cfg, scan, jsdocResult = null) {
 
   if (!scan.api.length) {
     lines.push(
-      `No HTTP API routes were detected. RepoLens reads Next.js API routes and Express-style \`app.get(...)\` / \`router.post(...)\` handlers in JavaScript and TypeScript; libraries and CLIs usually have none.`,
+      `No HTTP API routes were detected. RepoLens reads Next.js API routes and Express-style \`app.get(...)\` / \`router.post(...)\` handlers in JavaScript and TypeScript. Python, Go, Java, and C# routes are not parsed, so this is not a claim that those projects have none.`,
       ``
     );
   } else {

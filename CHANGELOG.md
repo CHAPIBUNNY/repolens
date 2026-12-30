@@ -4,6 +4,16 @@ All notable changes to RepoLens will be documented in this file.
 
 ## Unreleased
 
+### Fixes
+
+- `ask` answers about cycles, hubs, orphans, and risk name a partial language gap. A Kotlin repository with a few Java files is not told that the graph lists no cycles.
+- Onboarding does not treat `.API` as a file extension. `Identity.API` is not "Data models and schemas", and `Webhooks.API` is not React hooks.
+- A C# `*.API` module is an API module. The docs do not say HTTP routes were looked for and missed when route parsing does not read C#.
+- The demo scan line says Kotlin when the tree is `.kt`.
+- An empty code-health page on partial coverage does not tell the reader to fix `scan.include`.
+- Graph health is not scored when analyzed product files are below the badge share.
+- Review follow-up: `ask` risk rankings name a partial language gap even when some files were scored, Gradle `.gradle.kts` scripts do not label a Java tree as Kotlin, and a JavaScript helper beside Kotlin or Rust does not count as parsed HTTP routes.
+
 ### Import graph
 
 - Build an import graph for Rust. `mod` declarations and `use` paths through `crate::`, `self::`, `super::`, and workspace member crates link `.rs` files, and coverage notices list Rust as analyzed (#94).

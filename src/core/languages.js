@@ -204,7 +204,8 @@ async function walkSourceTree(repoRoot) {
         }
       }
       const ext = path.extname(entry.name).toLowerCase();
-      if (EXT_TO_LANGUAGE.has(ext)) {
+      // Gradle Kotlin DSL is a build script, not Kotlin product source.
+      if (EXT_TO_LANGUAGE.has(ext) && !/\.gradle\.kts$/i.test(entry.name)) {
         extCounts.set(ext, (extCounts.get(ext) || 0) + 1);
       }
 
@@ -305,11 +306,26 @@ export async function detectRepoLanguages(repoRoot) {
 }
 
 function languageLabel(profile, extCounts) {
-  if (profile.id !== "javascript") return profile.label;
-  const ts = (extCounts.get(".ts") || 0) + (extCounts.get(".tsx") || 0);
-  const js = (extCounts.get(".js") || 0) + (extCounts.get(".jsx") || 0)
-    + (extCounts.get(".mjs") || 0) + (extCounts.get(".cjs") || 0);
-  if (ts && js) return "TypeScript, JavaScript";
-  if (ts) return "TypeScript";
+  if (profile.id === "javascript") {
+    const ts = (extCounts.get(".ts") || 0) + (extCounts.get(".tsx") || 0);
+    const js = (extCounts.get(".js") || 0) + (extCounts.get(".jsx") || 0)
+      + (extCounts.get(".mjs") || 0) + (extCounts.get(".cjs") || 0);
+    if (ts && js) return "TypeScript, JavaScript";
+    if (ts) return "TypeScript";
+    return profile.label;
+  }
+  if (profile.id === "java") {
+    const java = extCounts.get(".java") || 0;
+    const kotlin = (extCounts.get(".kt") || 0) + (extCounts.get(".kts") || 0);
+    const scala = extCounts.get(".scala") || 0;
+    // A Gradle marker can detect the Java profile before the walk reaches
+    // src/main/java. With no JVM source counted, keep the Java fallback.
+    if (!kotlin && !java && !scala) return profile.label;
+    const parts = [];
+    if (kotlin) parts.push("Kotlin");
+    if (java) parts.push("Java");
+    if (scala) parts.push("Scala");
+    if (parts.length) return parts.join(", ");
+  }
   return profile.label;
 }

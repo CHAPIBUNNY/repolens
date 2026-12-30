@@ -191,7 +191,20 @@ export function moduleEvidence(moduleKey, depGraph) {
   const react = [...imports].some((name) => name === "react" || name === "react-dom" || name.startsWith("react/"));
   const ai = [...imports].some((name) => /(^|\/)(openai|anthropic|langchain|ollama)(\/|$)/i.test(name) || name.startsWith("@anthropic-ai/") || name.startsWith("@ai-sdk/"));
   const http = [...imports].some((name) => importLooksLikeHttp(name));
-  return { react, ai, http };
+  const files = nodes.map((node) => String(node.file || node.key || ""));
+  return { react, ai, http, routesParsed: routesParsedForFiles(files) };
+}
+
+const ROUTE_PARSED_EXT = /\.(?:[cm]?[jt]sx?)$/i;
+// Languages whose HTTP routes are not parsed. A JS helper beside those files
+// must not make the module look like a JavaScript API with no routes.
+const ROUTE_UNPARSED_EXT = /\.(?:cs|java|kt|kts|scala|go|py|pyw|rs|rb|php|swift|c|h|cc|cpp|hpp)$/i;
+
+/** True only when the module has JavaScript/TypeScript source and no unparsed language. */
+export function routesParsedForFiles(files) {
+  const list = (files || []).map((file) => String(file || ""));
+  if (!list.some((file) => ROUTE_PARSED_EXT.test(file))) return false;
+  return !list.some((file) => ROUTE_UNPARSED_EXT.test(file) && !/\.gradle\.kts$/i.test(file));
 }
 
 function domainEvidenceText(hint, modulePath, keyword, evidence) {
@@ -282,9 +295,12 @@ export function inferDomain(modulePath, customHints = [], evidence = {}) {
         // `src/api` in a library is the public JS API. HTTP route wording needs
         // a web framework, a detected HTTP route, or an HTTP import in the module.
         if (hint.domain === "API Layer" && keyword === "api" && !evidence.http) {
+          const unparsed = evidence.routesParsed === false;
           return {
             domain: "Public API",
-            description: `path \`${modulePath}\` is the public library API (no HTTP routes detected)`,
+            description: unparsed
+              ? `path \`${modulePath}\` matches \`api\`. HTTP routes are parsed for JavaScript and TypeScript, so this is not a claim that the module has no HTTP routes`
+              : `path \`${modulePath}\` is the public library API (no HTTP routes detected)`,
             confidence: "pattern_match",
             matchedKeyword: keyword,
           };
